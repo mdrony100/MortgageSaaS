@@ -868,3 +868,77 @@ button.quiet{background:#fff}
   .product-tour .tour-welcome .tour-title,.product-tour .tour-choice .tour-title{font-size:20px}
 }
 @media(prefers-reduced-motion:reduce){.product-tour *,.product-tour .tour-card{animation:none!important;transition:none!important}}
+
+/* ===== Loan files list redesign (Dec 2026) ===== */
+.app-shell .lf-page{--l-teal:#0b86a3;--l-teal-d:#086a85;--l-ink:#14263d;--l-ink2:#3d506a;--l-muted:#5b6b80;--l-line:#e3e9f1;color:var(--l-ink)}
+.app-shell .lf-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 18px;flex-wrap:wrap}
+.app-shell .lf-head h1{font-size:30px;line-height:1.15;letter-spacing:-.035em;font-weight:720;margin:0}
+.app-shell .lf-tools{display:flex;align-items:center;gap:10px;min-width:0}
+.app-shell .lf-search{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--l-line);border-radius:12px;padding:0 12px;height:42px;width:300px;color:var(--l-muted);margin:0}
+.app-shell .lf-search:focus-within{border-color:var(--l-teal);box-shadow:0 0 0 3px #cdeaf2}
+.app-shell .lf-search svg{flex:none}
+.app-shell .lf-search input{border:0;background:transparent;padding:0;height:100%;font-size:14.5px;color:var(--l-ink);outline:0;box-shadow:none;min-width:0}
+.app-shell .lf-search .lf-clear{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:50%;background:#eef2f7;color:#44556d;flex:none}
+.app-shell .lf-new{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 18px;border-radius:12px;background:linear-gradient(135deg,#0d93b1,#086a85);color:#fff;font-weight:650;font-size:14.5px;box-shadow:0 10px 22px -12px rgba(8,106,133,.8);white-space:nowrap;text-decoration:none}
+.app-shell .lf-new:hover{filter:brightness(1.06);text-decoration:none}
+.app-shell .lf-new:focus-visible,.app-shell .lf-row:focus-visible{outline:3px solid #7fd0e4;outline-offset:2px}
+.app-shell .lf-tabs{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}
+.app-shell .lf-tabs button{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:99px;background:#fff;border:1px solid var(--l-line);color:var(--l-ink2);font-size:14px;font-weight:600;box-shadow:none}
+.app-shell .lf-tabs button:hover{background:#f6fafc}
+.app-shell .lf-tabs button b{font-size:12.5px;font-weight:700;background:#eef2f7;color:#44556d;border-radius:99px;padding:1px 8px}
+.app-shell .lf-tabs button.on{background:var(--l-ink);border-color:var(--l-ink);color:#fff}
+.app-shell .lf-tabs button.on b{background:rgba(255,255,255,.18);color:#fff}
+.app-shell .lf-tabs button.dim{color:#6f7f93}
+.app-shell .lf-tabs button:focus-visible{outline:3px solid #7fd0e4;outline-offset:2px}
+.app-shell .lf-list{background:#fff;border:1px solid var(--l-line);border-radius:18px;box-shadow:0 1px 2px rgba(16,40,64,.04);overflow:hidden}
+.app-shell .lf-cols,.app-shell .lf-row{display:grid;grid-template-columns:minmax(0,1fr) 170px 190px 130px 24px;gap:16px;align-items:center;padding:0 22px}
+.app-shell .lf-cols{padding-top:12px;padding-bottom:12px;border-bottom:1px solid var(--l-line);font-size:12px;font-weight:680;letter-spacing:.06em;text-transform:uppercase;color:#6b7b90}
+.app-shell .lf-rows{list-style:none;margin:0;padding:0}
+.app-shell .lf-rows li{border-bottom:1px solid #f0f3f7}
+.app-shell .lf-rows li:last-child{border-bottom:0}
+.app-shell .lf-row{padding-top:14px;padding-bottom:14px;color:inherit;text-decoration:none;transition:background .12s}
+.app-shell .lf-row:hover{background:#f6fafc;text-decoration:none}
+.app-shell .lf-row:hover .lf-chev{color:var(--l-teal);transform:translateX(2px)}
+.app-shell .lf-main{min-width:0}
+.app-shell .lf-name{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650;color:var(--l-ink)}
+.app-shell .lf-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-shell .lf-sub{display:block;font-size:13px;color:var(--l-muted);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-shell .lf-tag{flex:none;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px;background:#fff4dc;color:#8a5200}
+.app-shell .lf-type{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:550;color:var(--l-ink2);white-space:nowrap}
+.app-shell .lf-type svg{color:var(--l-teal-d);flex:none}
+.app-shell .lf-date{font-size:13.5px;color:var(--l-muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.app-shell .lf-pill{display:inline-flex;align-items:center;font-size:13px;font-weight:650;padding:3px 10px;border-radius:99px;white-space:nowrap;background:#eaeef4;color:#44556d}
+.app-shell .lf-pill.warn{background:#fff4dc;color:#8a5200}
+.app-shell .lf-pill.ok{background:#e4f6ee;color:#0d5c45}
+.app-shell .lf-pill.bad{background:#ffe9df;color:#9a3412}
+.app-shell .lf-chev{color:#a3b0c2;transition:all .12s}
+.app-shell .lf-more{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 22px;border-top:1px solid var(--l-line);background:#fbfcfe;font-size:13.5px;color:var(--l-muted)}
+.app-shell .lf-more button,.app-shell .lf-empty button{font-size:14px;font-weight:650;color:var(--l-teal-d);background:#fff;border:1px solid #cfe4ec;border-radius:10px;padding:8px 16px;box-shadow:none}
+.app-shell .lf-more button:hover,.app-shell .lf-empty button:hover{background:#f0f8fb}
+.app-shell .lf-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:44px 20px;color:var(--l-muted);margin:0}
+.app-shell .lf-empty svg{color:#9bb0c4}
+.app-shell .lf-empty h3{margin:6px 0 0;font-size:18px;color:var(--l-ink)}
+.app-shell .lf-empty p{margin:0 0 10px;font-size:14.5px}
+.app-shell .lf-note{display:flex;align-items:center;gap:8px;margin:14px 2px 0;font-size:13px;color:var(--l-muted)}
+.app-shell .lf-note svg{color:var(--l-teal);flex:none}
+@media(max-width:1100px){
+  .app-shell .lf-cols,.app-shell .lf-row{grid-template-columns:minmax(0,1fr) 140px 168px 20px;gap:14px}
+  .app-shell .lf-cols span:nth-child(4),.app-shell .lf-date{display:none}
+  .app-shell .lf-n{white-space:normal;overflow:visible}
+}
+@media(max-width:800px){
+  .app-shell .lf-head h1{font-size:26px}
+  .app-shell .lf-tools{width:100%}
+  .app-shell .lf-search{flex:1;width:auto}
+  .app-shell .lf-new span{display:none}
+  .app-shell .lf-new{padding:0 14px}
+  .app-shell .lf-tabs{flex-wrap:nowrap;overflow-x:auto;margin-right:-18px;padding-right:18px;scrollbar-width:none}
+  .app-shell .lf-tabs button{flex:none}
+  .app-shell .lf-cols{display:none}
+  .app-shell .lf-row{grid-template-columns:minmax(0,1fr) 20px;grid-template-areas:"main chev" "type chev" "stat chev";gap:6px 10px;padding:14px 16px}
+  .app-shell .lf-main{grid-area:main}
+  .app-shell .lf-type{grid-area:type;font-size:13px}
+  .app-shell .lf-stat{grid-area:stat}
+  .app-shell .lf-chev{grid-area:chev}
+  .app-shell .lf-more{flex-direction:column;align-items:flex-start}
+}
