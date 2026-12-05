@@ -52,7 +52,7 @@ class UserAdminController extends Controller
 
     public function action(Request $r, int $id)
     {
-        $d = $r->validate(['action' => ['required', Rule::in(['disable', 'enable', 'resend_verification', 'send_password_reset'])], 'reason' => 'nullable|string|max:500']);
+        $d = $r->validate(['action' => ['required', Rule::in(['disable', 'enable', 'resend_verification', 'verify_email', 'send_password_reset'])], 'reason' => 'nullable|string|max:500']);
         $user = User::findOrFail($id);
         $admin = $r->user();
         $meta = ['target_user_id' => $user->id, 'platform_admin_id' => $admin->id];
@@ -75,6 +75,15 @@ class UserAdminController extends Controller
                 $sent = $this->safely(fn () => $user->sendEmailVerificationNotification());
                 Audit::record('admin.user.verification_resent', null, null, $meta + ['delivered_to_transport' => $sent]);
                 $message = $sent ? 'Verification email sent.' : 'The request was recorded but the email could not be handed to the mail transport. Check mail settings.';
+                break;
+            case 'verify_email':
+                if ($user->hasVerifiedEmail()) {
+                    $message = 'This email address is already verified.';
+                    break;
+                }
+                $user->forceFill(['email_verified_at' => now()])->save();
+                Audit::record('admin.user.email_verified', null, null, $meta + ['summary' => 'email verified by admin']);
+                $message = 'Email marked as verified.';
                 break;
             default:
                 abort_if($user->isDisabled(), 422, 'Enable sign-in before sending a password reset link.');
