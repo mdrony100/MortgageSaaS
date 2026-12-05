@@ -29,6 +29,7 @@ let t:any;watch(()=>f.q,()=>{clearTimeout(t);t=setTimeout(()=>{f.page=1;load()},
 <button v-if="!u.disabled_at" class="c-btn small danger" :disabled="busy===u.id||u.id===d.current_user_id||u.platform_admin" :title="u.id===d.current_user_id?'You cannot disable yourself':u.platform_admin?'Revoke platform admin via CLI first':''" @click="act(u,'disable','Disable sign-in for '+u.email+'? Their open sessions will end.')">Disable sign-in</button>
 <button v-else class="c-btn small ghost" :disabled="busy===u.id" @click="act(u,'enable')">Enable sign-in</button>
 <button v-if="!u.verified" class="c-btn small ghost" :disabled="busy===u.id" @click="act(u,'resend_verification')">Resend verification</button>
+<button v-if="!u.verified" class="c-btn small ghost" :disabled="busy===u.id" @click="act(u,'verify_email','Mark '+u.email+' as verified?')">Verify email</button>
 <button class="c-btn small ghost" :disabled="busy===u.id||!!u.disabled_at" @click="act(u,'send_password_reset','Email a password reset link to '+u.email+'?')">Send reset link</button>
 <button v-if="!u.platform_admin" class="c-btn small ghost" :disabled="!d.impersonation.allowed||!!u.disabled_at" @click="openSupport(u)"><Eye :size="16" aria-hidden="true"/>Log in as customer</button>
 </div></td></tr>

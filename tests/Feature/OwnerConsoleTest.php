@@ -21,12 +21,10 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class OwnerConsoleTest extends TestCase
@@ -304,6 +302,29 @@ class OwnerConsoleTest extends TestCase
         $this->assertStringNotContainsString('two_factor_secret', $users);
         $this->assertTrue(AuditEvent::where('action', 'admin.user.password_reset_sent')->exists());
         $this->assertTrue(AuditEvent::where('action', 'admin.user.verification_resent')->exists());
+    }
+
+    public function test_platform_admin_can_verify_a_user_email(): void
+    {
+        $admin = $this->admin();
+        $unverified = User::factory()->unverified()->create();
+        $this->actingAs($admin)->postJson($this->url('users/'.$unverified->id.'/actions'), ['action' => 'verify_email'])
+            ->assertOk()
+            ->assertJsonPath('user.verified', true)
+            ->assertJsonPath('message', 'Email marked as verified.');
+        $this->assertNotNull($unverified->fresh()->email_verified_at);
+        $this->assertTrue(AuditEvent::where('action', 'admin.user.email_verified')->where('actor_id', $admin->id)->where('metadata->target_user_id', $unverified->id)->where('metadata->summary', 'email verified by admin')->exists());
+
+        $verifiedAt = $unverified->fresh()->email_verified_at;
+        $this->travel(1)->minute();
+        $this->postJson($this->url('users/'.$unverified->id.'/actions'), ['action' => 'verify_email'])
+            ->assertOk()
+            ->assertJsonPath('user.verified', true)
+            ->assertJsonPath('message', 'This email address is already verified.');
+        $this->assertTrue($verifiedAt->equalTo($unverified->fresh()->email_verified_at));
+        $this->assertSame(1, AuditEvent::where('action', 'admin.user.email_verified')->where('metadata->target_user_id', $unverified->id)->count());
+
+        $this->actingAs($this->owner)->postJson($this->url('users/'.$unverified->id.'/actions'), ['action' => 'verify_email'])->assertForbidden();
     }
 
     public function test_platform_admin_cli_command_grants_and_revokes_with_audit(): void

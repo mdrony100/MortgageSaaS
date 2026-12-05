@@ -34,7 +34,7 @@ Open policy: whether particular Broker/processor appraisal editing/public apprai
 |---|---|---|---|---|
 | Open `/admin` and `/api/admin/*` | Yes | No (403) | No (403) | No (403) |
 | Org plan/status/trial/limits/suspend/notes | Yes, audited | No | No | No |
-| Disable/enable users, resend verification, send reset link | Yes, audited (not self, not other platform admins) | No | No | No |
+| Disable/enable users, resend verification, verify email, send reset link | Yes, audited (not self, not other platform admins) | No | No | No |
 | View or set passwords | No | No | No | No |
 | Grant `platform_admin` | No (CLI `mortgage:platform-admin` only) | No | No | No |
 | Approve/reject signups and plan changes | Yes, audited | No | Request plan change (Owner only) | No |
