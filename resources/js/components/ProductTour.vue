@@ -129,8 +129,13 @@ async function settle(s: TourStep, my: number) {
   if (my !== run) return
   // 2. open the sections this step is about (locked sections stay shut)
   for (const sel of s.openDetails || []) {
-    const d = document.querySelector<HTMLDetailsElement>(sel)
-    if (d && !d.open && !d.classList.contains('fold-locked')) d.querySelector('summary')?.click()
+    const d = document.querySelector<HTMLElement>(sel)
+    if (d instanceof HTMLDetailsElement) {
+      if (!d.open && !d.classList.contains('fold-locked')) d.querySelector('summary')?.click()
+    } else if (d?.dataset.panel && !visible(d) && !d.classList.contains('fold-locked')) {
+      // Step panels sit beside a step menu: pick the step to show it.
+      document.querySelector<HTMLElement>(`[data-step-nav="${d.dataset.panel}"]`)?.click()
+    }
   }
   await sleep(150)
   // 3. take the real targets, or the fallback
