@@ -112,3 +112,47 @@ describe('empty loan-file list',()=>{
     expect(w.text()).toContain('does not approve or decline');
   });
 });
+
+describe('loan files list',()=>{
+  const mk=(i:number,o:any={})=>({id:i,name:'File '+i,module:'bank',borrower:{name:'Borrower '+i},reference:'R'+i,document_count:1,updated_at:'2026-11-01T10:00:00Z',is_demo:false,...o});
+  const mountList=()=>mount(Dashboard,{global:{directives:{'focus-trap':{}},stubs:{RouterLink:{props:['to'],template:'<a :href="to"><slot/></a>'}}}});
+  beforeEach(()=>{
+    setActivePinia(createPinia());
+    const auth=useAuth();
+    auth.user={id:1,name:'Avery Sample',email:'avery@example.test',email_verified_at:'2026-01-01'} as any;
+    auth.orgId=1;
+    auth.memberships=[{organization_id:1,role:'processor',organization:{id:1,name:'Sample Co',plan_id:1}}] as any;
+  });
+  it('shows rows as links with a practice tag, type filters and show more',async()=>{
+    const list=[...Array.from({length:12},(_,i)=>mk(i+1)),mk(13,{module:'appraisal',is_demo:true}),mk(14,{archived_at:'2026-11-02'})];
+    vi.mocked(api).mockImplementation(async()=>({data:list}));
+    const w=mountList(); await flushPromises();
+    expect(w.findAll('a.lf-row')).toHaveLength(10);
+    expect(w.find('a.lf-row').attributes('href')).toBe('/files/1');
+    expect(w.text()).toContain('Showing 10 of 14');
+    await w.find('.lf-more button').trigger('click');
+    expect(w.findAll('a.lf-row')).toHaveLength(14);
+    const tab=(t:string)=>w.findAll('[role=tab]').find(b=>b.text().startsWith(t))!;
+    await tab('Appraisals').trigger('click');
+    expect(w.findAll('a.lf-row')).toHaveLength(1);
+    expect(w.text()).toContain('Practice');
+    await tab('Archived').trigger('click');
+    expect(w.findAll('a.lf-row')).toHaveLength(1);
+    expect(w.find('[data-tour=file-search]').exists()).toBe(true);
+    expect(w.find('[data-tour=file-tabs]').exists()).toBe(true);
+    expect(w.find('[data-tour=file-table]').exists()).toBe(true);
+  });
+  it('shows a no-match state with Clear when a search finds nothing',async()=>{
+    vi.mocked(api).mockImplementation(async(url:string)=>({data:url.includes('q=zzz')?[]:[mk(1)]}));
+    const w=mountList(); await flushPromises();
+    await w.find('input').setValue('zzz');
+    await w.find('form').trigger('submit');
+    await flushPromises();
+    expect(w.text()).toContain('No files match');
+    expect(w.text()).toContain('zzz');
+    expect(w.text()).not.toContain('Create your first loan file');
+    await w.find('.lf-empty button').trigger('click');
+    await flushPromises();
+    expect(w.findAll('a.lf-row')).toHaveLength(1);
+  });
+});

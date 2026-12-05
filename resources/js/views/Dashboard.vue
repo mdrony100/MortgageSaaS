@@ -1,42 +1,143 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useAuth } from '../stores/auth'
 import { api } from '../api'
-import NextStep from '../components/NextStep.vue'
 import { guideFor, type Guide } from '../customerLanguage'
-import { Plus, Search, ArrowUpRight, FileText, Building2, Calculator, FolderOpen, ListChecks, Hourglass } from 'lucide-vue-next'
-const auth = useAuth(), router = useRouter(), files = ref<any[]>([]), error = ref(''), busy = ref(false), query = ref(''), filter = ref('all')
+import { Plus, Search, FileText, Building2, Calculator, FolderOpen, ChevronRight, Info, X } from 'lucide-vue-next'
+
+const PAGE = 10
+const auth = useAuth()
+const files = ref<any[]>([]), error = ref(''), busy = ref(false), moreBusy = ref(false)
+const query = ref(''), searched = ref(''), filter = ref('all'), shown = ref(PAGE)
+const page = ref(1), lastPage = ref(1)
 const editable = computed(() => ['owner', 'admin', 'underwriter', 'processor'].includes(auth.membership?.role || ''))
 const canReview = computed(() => ['owner', 'admin', 'underwriter'].includes(auth.membership?.role || ''))
+
+const active = computed(() => files.value.filter(f => !f.archived_at))
 const visible = computed(() => files.value.filter(f => filter.value === 'all' || (filter.value === 'archived' ? !!f.archived_at : !f.archived_at && f.module === filter.value)))
+const rows = computed(() => visible.value.slice(0, shown.value))
+const hasMorePages = computed(() => page.value < lastPage.value)
+const remaining = computed(() => Math.max(visible.value.length - shown.value, 0))
+const tabs = computed(() => {
+  const n = (m: string) => active.value.filter(f => f.module === m).length
+  const archived = files.value.length - active.value.length
+  return [
+    { id: 'all', label: 'All', count: files.value.length + (hasMorePages.value ? '+' : '') },
+    { id: 'bank', label: 'Bank statements', count: n('bank') },
+    { id: 'appraisal', label: 'Appraisals', count: n('appraisal') },
+    { id: 'dscr', label: 'Rental income', count: n('dscr') },
+    { id: 'archived', label: 'Archived', count: archived || '' },
+  ]
+})
+
 const moduleName = (m: string) => m === 'bank' ? 'Bank statements' : m === 'dscr' ? 'Rental income' : 'Appraisal'
+const moduleIcon = (m: string) => m === 'bank' ? FileText : m === 'dscr' ? Calculator : Building2
 const subject = (m: string) => m === 'bank' ? 'bank statements' : m === 'dscr' ? 'rental income' : 'the appraisal'
 function fileGuide(f: any): Guide {
   return guideFor({ documents: Number(f.document_count || 0), runStatus: f.latest_run_status, hasReport: !!f.has_report, archived: !!f.archived_at, canReview: canReview.value, subject: subject(f.module) })
 }
-const rank: Record<string, number> = { upload: 0, details: 1, start: 2, retry: 3, replace: 3, admin: 3, review: 4, wait: 5, export: 6, none: 7, create: 8 }
-const attention = computed(() => files.value.filter(f => !f.archived_at).map(f => ({ f, g: fileGuide(f) })).sort((a, b) => rank[a.g.cta] - rank[b.g.cta] || String(a.f.name).localeCompare(String(b.f.name)))[0])
-const hero = computed<Guide>(() => attention.value?.g || { step: 1, badge: 'Ready to upload', tone: '', title: 'Create your first loan file', body: 'Name the file and the borrower. The next step on that page is Upload bank statements.', hint: 'Create a loan file', waiting: false, action: 'Create your first loan file', cta: 'create' })
-async function load() { try { busy.value = true; files.value = (await api('/api/files?organization_id=' + auth.orgId + '&q=' + encodeURIComponent(query.value))).data } catch (e: any) { error.value = e.message } finally { busy.value = false } }
+const pill = (f: any) => { const t = fileGuide(f).tone; return t === 'red' ? 'bad' : t === 'amber' ? 'warn' : t === 'teal' ? 'ok' : 'draft' }
+function updated(value?: string) {
+  if (!value) return ''
+  const d = new Date(value), now = new Date()
+  const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const gap = Math.round((day(now) - day(d)) / 86400000)
+  if (gap === 0) return 'Today, ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+  if (gap === 1) return 'Yesterday'
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+let seq = 0
+async function load() {
+  const my = ++seq
+  try {
+    busy.value = true; error.value = ''
+    const r = await api('/api/files?organization_id=' + auth.orgId + '&q=' + encodeURIComponent(query.value))
+    if (my !== seq) return
+    files.value = r.data || []
+    page.value = Number(r.current_page || 1); lastPage.value = Number(r.last_page || 1)
+    searched.value = query.value.trim()
+    shown.value = PAGE
+  } catch (e: any) { if (my === seq) error.value = e.message } finally { if (my === seq) busy.value = false }
+}
+async function showMore() {
+  if (remaining.value > 0) { shown.value += PAGE; return }
+  if (!hasMorePages.value || moreBusy.value) return
+  try {
+    moreBusy.value = true
+    const r = await api('/api/files?organization_id=' + auth.orgId + '&q=' + encodeURIComponent(searched.value) + '&page=' + (page.value + 1))
+    files.value = files.value.concat(r.data || [])
+    page.value = Number(r.current_page || page.value + 1); lastPage.value = Number(r.last_page || lastPage.value)
+    shown.value += PAGE
+  } catch (e: any) { error.value = e.message } finally { moreBusy.value = false }
+}
+function clearSearch() { query.value = ''; filter.value = 'all'; load() }
+let timer: ReturnType<typeof setTimeout> | undefined
+watch(query, () => { clearTimeout(timer); timer = setTimeout(() => { if (query.value.trim() !== searched.value) load() }, 350) })
+watch(filter, () => { shown.value = PAGE })
 onMounted(load)
-function heroAct() { if (!attention.value || hero.value.cta === 'create') { router.push('/files/create'); return } router.push('/files/' + attention.value.f.id) }
+onBeforeUnmount(() => clearTimeout(timer))
 </script>
+
 <template>
-<section>
-<div class="page-heading"><div><span class="eyebrow">Loan files</span><h1>{{ files.length ? 'Your loan files' : 'Start with one loan file' }}</h1><p class="muted">Each file is one borrower. Upload statements, review what was flagged, then export a report.</p></div><RouterLink v-if="editable" class="button primary" to="/files/create"><Plus :size="18" />New loan file</RouterLink></div>
-<NextStep :guide="hero" @act="heroAct" />
-<p v-if="attention" class="micro">This is for <RouterLink :to="'/files/' + attention.f.id">{{ attention.f.name }}</RouterLink>.</p>
-<div class="notice"><span class="badge teal">A person decides</span><div><strong>The tool only flags potential issues.</strong><p>It does not approve or decline a loan, and it does not decide that something is fraud.</p></div></div>
-<div class="stat-grid"><article class="stat"><FolderOpen :size="18" aria-hidden="true"/><div><span>Loan files you can open</span><strong>{{ files.filter(f => !f.archived_at).length }}</strong><small>Only files shared with you</small></div></article><article class="stat"><ListChecks :size="18" aria-hidden="true"/><div><span>Needs you</span><strong>{{ files.filter(f => !f.archived_at && ['upload','details','start','retry','replace','admin','review'].includes(fileGuide(f).cta)).length }}</strong><small>Upload, start, or review</small></div></article><article class="stat"><Hourglass :size="18" aria-hidden="true"/><div><span>In progress</span><strong>{{ files.filter(f => fileGuide(f).waiting).length }}</strong><small>You can leave and come back</small></div></article></div>
-<div class="module-grid"><article v-for="m in [{id:'bank',name:'Bank statements',icon:FileText,text:'Deposits, transfers, and NSF items over 12 or 24 months.'},{id:'appraisal',name:'Appraisal',icon:Building2,text:'The property report, photos, and items to check.'},{id:'dscr',name:'Rental income',icon:Calculator,text:'Rent divided by the monthly payment (DSCR).'}]" :key="m.id" class="module-card"><component :is="m.icon" :size="25" /><h3>{{ m.name }}</h3><p>{{ m.text }}</p><button class="text-button" @click="filter = m.id">Show these files <ArrowUpRight :size="16" /></button></article></div>
-<div class="section-heading"><h2>All files</h2><form class="search" data-tour="file-search" @submit.prevent="load"><Search :size="17" /><input aria-label="Search loan files" v-model="query" placeholder="Search by file name" /><button>Search</button></form></div>
-<div class="tabs" data-tour="file-tabs" role="tablist" aria-label="Filter loan files"><button v-for="[id,label] in [['all','All files'],['bank','Bank statements'],['appraisal','Appraisals'],['dscr','Rental income'],['archived','Archived']]" :key="id" role="tab" :aria-selected="filter === id" :class="{ active: filter === id }" @click="filter = id">{{ label }}</button></div>
-<p class="alert error" role="alert" v-if="error">{{ error }}</p>
-<div class="table-wrap" data-tour="file-table"><table><thead><tr><th>Loan file</th><th>What it reviews</th><th>Where you are</th><th>Kind of file</th><th><span class="sr-only">Open</span></th></tr></thead><tbody><tr v-for="file in visible" :key="file.id"><td><RouterLink :to="'/files/' + file.id" class="file-link">{{ file.name }}</RouterLink><small>{{ file.borrower?.name }}<template v-if="file.reference"> · {{ file.reference }}</template></small></td><td>{{ moduleName(file.module) }}</td><td><span class="badge" :class="fileGuide(file).tone">{{ fileGuide(file).badge }}</span></td><td><span :class="['badge', file.is_demo ? 'amber' : 'teal']">{{ file.is_demo ? 'Practice file' : 'Your documents' }}</span></td><td><RouterLink class="button" :to="'/files/' + file.id">Open</RouterLink></td></tr></tbody></table>
-<div class="empty-state" v-if="!busy && !files.length"><FolderOpen :size="40" /><h3>Create your first loan file</h3><p>Name the file and the borrower. The next step on that page is <strong>Upload bank statements</strong>.</p></div>
-<div class="empty-state" v-else-if="!busy && !visible.length"><FolderOpen :size="40" /><h3>Nothing in this view</h3><p>Try another filter, or create a loan file.</p></div>
-<p v-if="busy" class="empty-state" role="status">Loading files…</p>
-</div>
+<section class="lf-page">
+  <div class="lf-head">
+    <h1>Loan files</h1>
+    <div class="lf-tools">
+      <form class="lf-search" data-tour="file-search" role="search" @submit.prevent="load">
+        <Search :size="17" aria-hidden="true" />
+        <input aria-label="Search loan files" v-model="query" placeholder="Search by file name" autocomplete="off" />
+        <button v-if="query" type="button" class="lf-clear" aria-label="Clear search" @click="clearSearch"><X :size="15" aria-hidden="true" /></button>
+      </form>
+      <RouterLink v-if="editable" class="lf-new" to="/files/create"><Plus :size="17" aria-hidden="true" /><span>New loan file</span></RouterLink>
+    </div>
+  </div>
+
+  <div class="lf-tabs" data-tour="file-tabs" role="tablist" aria-label="Filter loan files">
+    <button v-for="t in tabs" :key="t.id" type="button" role="tab" :aria-selected="filter === t.id" :class="{ on: filter === t.id, dim: t.id === 'archived' && filter !== 'archived' }" @click="filter = t.id">{{ t.label }}<b v-if="t.count !== ''">{{ t.count }}</b></button>
+  </div>
+
+  <p class="alert error" role="alert" v-if="error">{{ error }}</p>
+
+  <div class="lf-list" data-tour="file-table">
+    <div v-if="rows.length" class="lf-cols" aria-hidden="true"><span>Loan file</span><span>Type</span><span>Status</span><span>Updated</span><span></span></div>
+    <ul v-if="rows.length" class="lf-rows">
+      <li v-for="file in rows" :key="file.id">
+        <RouterLink :to="'/files/' + file.id" class="lf-row file-link">
+          <span class="lf-main"><span class="lf-name"><span class="lf-n">{{ file.name }}</span><span v-if="file.is_demo" class="lf-tag">Practice</span></span><span class="lf-sub">{{ file.borrower?.name }}<template v-if="file.reference"> · {{ file.reference }}</template></span></span>
+          <span class="lf-type"><component :is="moduleIcon(file.module)" :size="17" aria-hidden="true" />{{ moduleName(file.module) }}</span>
+          <span class="lf-stat"><span class="lf-pill" :class="pill(file)">{{ fileGuide(file).badge }}</span></span>
+          <span class="lf-date">{{ updated(file.updated_at) }}</span>
+          <ChevronRight class="lf-chev" :size="18" aria-hidden="true" />
+        </RouterLink>
+      </li>
+    </ul>
+    <div v-if="rows.length && (remaining > 0 || hasMorePages)" class="lf-more">
+      <span>Showing {{ rows.length }} of {{ visible.length }}{{ hasMorePages ? '+' : '' }}</span>
+      <button type="button" :disabled="moreBusy" @click="showMore">{{ remaining > 0 ? 'Show ' + Math.min(remaining, PAGE) + ' more' : 'Show more' }}</button>
+    </div>
+
+    <div class="lf-empty" v-if="!busy && !files.length && searched" role="status">
+      <Search :size="34" aria-hidden="true" />
+      <h3>No files match “{{ searched }}”</h3>
+      <p>Check the spelling, or try part of the file name.</p>
+      <button type="button" @click="clearSearch">Clear search</button>
+    </div>
+    <div class="lf-empty" v-else-if="!busy && !files.length" role="status">
+      <FolderOpen :size="34" aria-hidden="true" />
+      <h3>Create your first loan file</h3>
+      <p>Name the file and the borrower. The next step on that page is <strong>Upload bank statements</strong>.</p>
+      <RouterLink v-if="editable" class="lf-new" to="/files/create"><Plus :size="17" aria-hidden="true" /><span>New loan file</span></RouterLink>
+    </div>
+    <div class="lf-empty" v-else-if="!busy && !visible.length" role="status">
+      <FolderOpen :size="34" aria-hidden="true" />
+      <h3>Nothing in this view</h3>
+      <p>Try another filter{{ searched ? ' or clear the search' : '' }}.</p>
+      <button type="button" @click="clearSearch">Show all files</button>
+    </div>
+    <p v-if="busy && !files.length" class="lf-empty" role="status">Loading files…</p>
+  </div>
+
+  <p class="lf-note"><Info :size="15" aria-hidden="true" />A person reviews every file. The tool only flags potential issues. It does not approve or decline a loan.</p>
 </section>
 </template>
