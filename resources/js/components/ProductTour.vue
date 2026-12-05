@@ -97,7 +97,7 @@ async function pathFor(screen: TourStep['screen']): Promise<string | null> {
 
 function measure() {
   vw.value = window.innerWidth; vh.value = window.innerHeight
-  const cap = vh.value * (mobile.value ? 0.4 : 0.6)
+  const cap = vh.value * (mobile.value ? 0.4 : 0.45)
   const raw = els.filter(el => el.isConnected && visible(el)).map(el => {
     const r = el.getBoundingClientRect()
     return { x: r.left - 8, y: r.top - 8, w: r.width + 16, h: Math.min(r.height, cap) + 16 }
@@ -147,8 +147,9 @@ async function settle(s: TourStep, my: number) {
     // that smooth-scrolls by default does not cut one scroll short with the next.
     for (let pass = 0; pass < 2; pass++) {
       const r = first.getBoundingClientRect(), H = window.innerHeight
-      const h = Math.min(r.height, H * (mobile.value ? 0.4 : 0.55))
-      const want = mobile.value ? 90 : Math.max(90, (H - h) / 2)
+      const h = Math.min(r.height, H * (mobile.value ? 0.4 : 0.45))
+      const tall = r.height > H * 0.45
+      const want = mobile.value ? 90 : tall ? 100 : Math.max(90, (H - h) / 2)
       const off = mobile.value ? (r.top < 70 || r.top > H * 0.4) : (r.top < 70 || r.top + h > H - 40)
       if (!off) break
       window.scrollBy({ top: r.top - want, behavior: 'instant' })
@@ -165,6 +166,9 @@ async function go(i: number) {
   const path = await pathFor(s.screen)
   if (my !== run) return
   if (path && route.path !== path) { setMenu(false); await router.push(path); await nextTick() }
+  if (my !== run) return
+  // let the dashboard numbers load first, so the dimmed page behind the card is not a "Loading…" message
+  if (s.screen === 'dashboard') await waitFor(() => !!document.querySelector('[data-tour="stats"]') || !!document.querySelector('.alert.error'), 5000, my)
   if (my !== run) return
   setMenu(!!s.menu && mobile.value)
   await sleep(s.menu && mobile.value ? 320 : 30)
