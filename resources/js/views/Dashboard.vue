@@ -3,13 +3,16 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useAuth } from '../stores/auth'
 import { api } from '../api'
 import { guideFor, type Guide } from '../customerLanguage'
-import { Plus, Search, FileText, Building2, Calculator, FolderOpen, ChevronRight, Info, X } from 'lucide-vue-next'
+import { Plus, Search, FileText, Building2, Calculator, FolderOpen, MessageSquare, Info, X } from 'lucide-vue-next'
+import FileNotesAudit from '../components/FileNotesAudit.vue'
 
 const PAGE = 10
 const auth = useAuth()
 const files = ref<any[]>([]), error = ref(''), busy = ref(false), moreBusy = ref(false)
 const query = ref(''), searched = ref(''), filter = ref('all'), shown = ref(PAGE)
 const page = ref(1), lastPage = ref(1)
+const notesOpen = ref(false), notesFile = ref<any>(null), notesActivity = ref<any[]>([]), notesHistory = ref<any[]>([])
+const notesBusy = ref(false), notesError = ref(''), notesSuccess = ref(''), note = ref(''), visibility = ref('shared')
 const editable = computed(() => ['owner', 'admin', 'underwriter', 'processor'].includes(auth.membership?.role || ''))
 const canReview = computed(() => ['owner', 'admin', 'underwriter'].includes(auth.membership?.role || ''))
 
@@ -72,6 +75,65 @@ async function showMore() {
   } catch (e: any) { error.value = e.message } finally { moreBusy.value = false }
 }
 function clearSearch() { query.value = ''; filter.value = 'all'; load() }
+function closeNotes() {
+  notesOpen.value = false
+  notesFile.value = null
+  notesActivity.value = []
+  notesHistory.value = []
+  notesError.value = ''
+  notesSuccess.value = ''
+  note.value = ''
+  visibility.value = 'shared'
+}
+async function openNotes(file: any, ev?: Event) {
+  ev?.preventDefault()
+  ev?.stopPropagation()
+  notesOpen.value = true
+  notesFile.value = { id: file.id, name: file.name, notes: [], permissions: {} }
+  notesActivity.value = []
+  notesHistory.value = []
+  notesError.value = ''
+  notesSuccess.value = ''
+  note.value = ''
+  visibility.value = 'shared'
+  notesBusy.value = true
+  try {
+    const result = await api('/api/files/' + file.id)
+    const [events, reviews] = await Promise.all([
+      api('/api/files/' + file.id + '/activity'),
+      result.permissions?.review ? api('/api/files/' + file.id + '/review-history') : Promise.resolve([]),
+    ])
+    notesFile.value = result
+    notesActivity.value = events
+    notesHistory.value = reviews
+  } catch (e: any) {
+    notesError.value = e.message
+  } finally {
+    notesBusy.value = false
+  }
+}
+async function saveNote() {
+  if (!notesFile.value) return
+  notesBusy.value = true
+  notesError.value = ''
+  notesSuccess.value = ''
+  try {
+    await api('/api/files/' + notesFile.value.id + '/notes', 'POST', {
+      body: note.value,
+      visibility: notesFile.value.permissions?.review ? visibility.value : 'shared',
+    })
+    notesSuccess.value = 'Shared file note added.'
+    note.value = ''
+    const result = await api('/api/files/' + notesFile.value.id)
+    notesFile.value = result
+    notesActivity.value = await api('/api/files/' + notesFile.value.id + '/activity')
+    if (result.permissions?.review) notesHistory.value = await api('/api/files/' + notesFile.value.id + '/review-history')
+  } catch (e: any) {
+    notesError.value = e.message
+  } finally {
+    notesBusy.value = false
+  }
+}
 let timer: ReturnType<typeof setTimeout> | undefined
 watch(query, () => { clearTimeout(timer); timer = setTimeout(() => { if (query.value.trim() !== searched.value) load() }, 350) })
 watch(filter, () => { shown.value = PAGE })
@@ -100,16 +162,18 @@ onBeforeUnmount(() => clearTimeout(timer))
   <p class="alert error" role="alert" v-if="error">{{ error }}</p>
 
   <div class="lf-list" data-tour="file-table">
-    <div v-if="rows.length" class="lf-cols" aria-hidden="true"><span>Loan file</span><span>Type</span><span>Status</span><span>Updated</span><span></span></div>
+    <div v-if="rows.length" class="lf-cols" aria-hidden="true"><span>Loan file</span><span>Type</span><span>Status</span><span>Updated</span><span>Actions</span></div>
     <ul v-if="rows.length" class="lf-rows">
-      <li v-for="file in rows" :key="file.id">
+      <li v-for="(file, index) in rows" :key="file.id" class="lf-item">
         <RouterLink :to="'/files/' + file.id" class="lf-row file-link">
           <span class="lf-main"><span class="lf-name"><span class="lf-n">{{ file.name }}</span><span v-if="file.is_demo" class="lf-tag">Practice</span></span><span class="lf-sub">{{ file.borrower?.name }}<template v-if="file.reference"> · {{ file.reference }}</template></span></span>
           <span class="lf-type"><component :is="moduleIcon(file.module)" :size="17" aria-hidden="true" />{{ moduleName(file.module) }}</span>
           <span class="lf-stat"><span class="lf-pill" :class="pill(file)">{{ fileGuide(file).badge }}</span></span>
           <span class="lf-date">{{ updated(file.updated_at) }}</span>
-          <ChevronRight class="lf-chev" :size="18" aria-hidden="true" />
         </RouterLink>
+        <button type="button" class="lf-action" :data-tour="index === 0 ? 'file-notes' : undefined" title="Notes & audit history" aria-label="Notes & audit history" @click.stop.prevent="openNotes(file, $event)">
+          <MessageSquare :size="18" aria-hidden="true" />
+        </button>
       </li>
     </ul>
     <div v-if="rows.length && (remaining > 0 || hasMorePages)" class="lf-more">
@@ -139,5 +203,17 @@ onBeforeUnmount(() => clearTimeout(timer))
   </div>
 
   <p class="lf-note"><Info :size="15" aria-hidden="true" />A person reviews every file. The tool only flags potential issues. It does not approve or decline a loan.</p>
+
+  <div v-if="notesOpen" class="modal-backdrop" @click.self="closeNotes">
+    <section class="modal notes-modal" v-focus-trap="closeNotes" role="dialog" aria-modal="true" aria-labelledby="notes-audit-title">
+      <div class="section-heading">
+        <h2 id="notes-audit-title">Shared file notes and audit history</h2>
+        <button type="button" @click="closeNotes">Close</button>
+      </div>
+      <p v-if="notesFile?.name" class="muted notes-file-name">{{ notesFile.name }}</p>
+      <p v-if="notesBusy && !notesFile?.notes?.length" role="status">Loading notes…</p>
+      <FileNotesAudit v-if="notesFile" :file="notesFile" :activity="notesActivity" :history="notesHistory" :note="note" :visibility="visibility" :busy="notesBusy" :error="notesError" :success="notesSuccess" @update:note="note = $event" @update:visibility="visibility = $event" @save="saveNote" />
+    </section>
+  </div>
 </section>
 </template>
