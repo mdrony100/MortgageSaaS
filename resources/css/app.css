@@ -942,3 +942,8 @@ button.quiet{background:#fff}
   .app-shell .lf-chev{grid-area:chev}
   .app-shell .lf-more{flex-direction:column;align-items:flex-start}
 }
+/* Decision feedback: inline next to the flagged item, plus a toast that stays on screen. */
+.flag-msg{flex-basis:100%;margin:4px 0 0;font-size:13px}
+.flag-msg.ok{color:#176b53;font-weight:600}
+.toast-error{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:70;max-width:min(560px,92vw);display:flex;align-items:center;gap:12px;box-shadow:0 10px 30px #0b1e3433;margin:0}
+.toast-error button{padding:4px 10px;font-size:12px}

@@ -12,7 +12,7 @@ class AuditEvent extends Model
 
     protected function casts(): array
     {
-        return ['metadata' => 'array'];
+        return ['metadata' => 'array', 'created_at' => 'datetime'];
     }
 
     public $timestamps = false;

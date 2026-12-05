@@ -17,6 +17,9 @@ use App\Contracts\EmailDelivery;
 use App\Contracts\PrivateFileStorage;
 use App\Contracts\SubscriptionBilling;
 use App\Exceptions\MailDeliveryException;
+use App\Jobs\SendAuthNotification;
+use App\Jobs\SendPlatformEmail;
+use App\Jobs\SendWebsiteInquiryNotification;
 use App\Mail\BrandedMessage;
 use App\Models\Document;
 use App\Models\ImpersonationSession;
@@ -39,11 +42,16 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Mail\SendQueuedMailable;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\SendQueuedNotifications;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
@@ -68,6 +76,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->applyPlatformSettings();
+        // Long-running queue workers otherwise reuse one SMTP connection that the mail server has already
+        // timed out, which fails instantly with "451 Timeout waiting for data". Start each mail job fresh.
+        Queue::before(function (JobProcessing $event) {
+            $name = $event->job->resolveName();
+            if (in_array($name, [SendPlatformEmail::class, SendAuthNotification::class, SendWebsiteInquiryNotification::class, SendQueuedMailable::class, SendQueuedNotifications::class], true)) {
+                Mail::purge();
+            }
+        });
         // After every provider has registered listeners, keep one verification sender.
         // An SMTP rejection must not roll the new account back into a failed registration.
         $this->app->booted(function () {

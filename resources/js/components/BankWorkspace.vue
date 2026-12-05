@@ -33,7 +33,7 @@ watch(()=>state.value,()=>{if(autoOpened||!Object.keys(state.value).length)retur
 function confirmLoan(){loanReady.value=true;openSection.value=2}
 function setSection(id:number,open:boolean){openSection.value=open?id:openSection.value===id?0:openSection.value}
 function onDrop(event:DragEvent){dragging.value=false;const file=event.dataTransfer?.files?.[0];if(!file)return;upload.value=file;addDocument()}
-async function quickFinding(f:any,status:string){f.nextStatus=status;await finding(f)}
+async function quickFinding(f:any,status:string,note=''){f.nextStatus=status;f.error='';f.saved='';busy.value=true;try{const r:any=await api(runRoot.value+'/findings/'+f.id,'POST',{status,reason_code:reason.value==='other'&&!note.trim()?'review_complete':reason.value,notes:note,...(f.assigneeInput?{assignee:Number(f.assigneeInput)}:{})});const id=f.id;await load();const fresh=(state.value.findings||[]).find((x:any)=>x.id===id);const msg=r?.message&&r.message!=='Finding history preserved'?r.message:(status==='rejected'?'Dismissed':'Accepted');if(fresh){fresh.saved=msg;fresh.addingNote=false}notice.value=msg}catch(e:any){f.error=e.message||'Could not save this decision. Try again.'}finally{busy.value=false}}
 let poll:ReturnType<typeof setInterval>;
 async function load(){try{const prior=state.value.run?.status;state.value=await api(root.value+(runId.value?'?run_id='+encodeURIComponent(runId.value):''));if(state.value.run)runId.value=state.value.run.id;if(['Queued','Validating','Extracting','Reconciling','Analyzing'].includes(prior)&&['Completed','PartiallyCompleted','NeedsReview','Failed'].includes(state.value.run?.status))emit('refresh');for(const statement of state.value.statements||[])statement.edit={};if(!selectedVersions.value.length)selectedVersions.value=props.file.documents.filter((d:any)=>d.category!=='fixture').map((d:any)=>d.versions.at(-1)?.id).filter(Boolean);}catch(e:any){error.value=e.message;if([403,404].includes(e.status)){state.value={};source.value=null;emit('refresh')}}}
 async function act(fn:()=>Promise<any>,text:string){error.value='';busy.value=true;try{const r=await fn();notice.value=text;await load();return r}catch(e:any){error.value=e.message}finally{busy.value=false}}
@@ -54,12 +54,12 @@ async function transfer(m:any,status:string){const amount=m.allocationInput||Str
 async function finding(f:any){await act(()=>api(runRoot.value+'/findings/'+f.id,'POST',{status:f.nextStatus||'reviewed',reason_code:reason.value,notes:notes.value,...(f.assigneeInput?{assignee:Number(f.assigneeInput)}:{})}),'Finding history appended; no automatic mortgage decision.')}
 function showSource(t:any){source.value={document_version_id:t.document_version_id,page:t.data.page,excerpt:t.data.excerpt,...(t.data.region_verified&&t.data.region?{region:{x:t.data.region[0],y:t.data.region[1],width:t.data.region[2],height:t.data.region[3],normalized:true}}:{})}}
 async function issue(final:boolean){if(!latest.value)return;await act(()=>api(runRoot.value+'/reports','POST',{calculation_id:latest.value.id,final,public_explanation:publicExplanation.value}),final?'Income report finalized (not mortgage approval). Separate broker-safe report issued.':'Preliminary internal report issued with open conditions/completeness recorded.')}
-function samplePolicy(){return {workflow:workflow.value,eligible_categories:workflow.value==='business'?['business_revenue']:['payroll_income','owner_distribution'],expense_treatment:workflow.value==='business'?'remaining_percent':'none',remaining_percent:workflow.value==='business'?'50.00':null,ownership_required:workflow.value==='business',fixed_ownership_percent:null,rounding:'HALF_UP',required_evidence:['full_selected_months','verified_accounts','reviewed_transactions'],allow_provisional:true,approval_reference:null,require_external_integrity:true,require_no_open_findings:true,approved_thresholds:false,nsf_convention:'Explicit non-fee events; fees do not create a second event',nsf_review_event_threshold:1,liquidity_threshold_minor:100000}}
+function samplePolicy(){return {workflow:workflow.value,eligible_categories:workflow.value==='business'?['business_revenue']:['payroll_income','owner_distribution'],expense_treatment:workflow.value==='business'?'remaining_percent':'none',remaining_percent:workflow.value==='business'?'50.00':null,ownership_required:workflow.value==='business',fixed_ownership_percent:null,rounding:'HALF_UP',required_evidence:['full_selected_months','verified_accounts','reviewed_transactions'],allow_provisional:true,approval_reference:null,require_external_integrity:true,require_no_open_findings:true,approved_thresholds:false,nsf_convention:'Explicit events; a fee with no event row that day counts as one event; fees never create a second event',nsf_review_event_threshold:1,liquidity_threshold_minor:100000,large_deposit_percent:'50.00'}}
 async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:ruleName.value,status:ruleStatus.value,policy:JSON.parse(ruleJson.value)}),'New immutable policy version saved. Existing runs remain pinned to their original policy.')}
 </script>
 <template>
 <section class="bank-workspace guided-review" role="tabpanel">
-<p class="alert" v-if="error" role="alert">{{error}}</p>
+<p class="alert error toast-error" v-if="error" role="alert"><span>{{error}}</span><button type="button" @click="error=''">Close</button></p>
 <p class="alert success" v-if="notice" role="status">{{notice}}</p>
 <div class="review-title"><h2 class="sr-only">Bank statement review</h2><HowItWorks /></div>
 <GuidedSteps :steps="steps" :next="guide.title" :detail="guide.body" />
@@ -213,8 +213,10 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
       </div>
       <div v-if="f.addingNote" class="flag-note">
         <label>Note for this item<textarea v-model="f.noteDraft" maxlength="2000"/></label>
-        <button type="button" :disabled="busy" @click="notes=f.noteDraft||notes;quickFinding(f,f.nextStatus||'reviewed')">Save note</button>
+        <button type="button" :disabled="busy" @click="quickFinding(f,f.nextStatus||'reviewed',f.noteDraft||'')">Save note</button>
       </div>
+      <p v-if="f.error" class="alert error flag-msg" role="alert">{{f.error}}</p>
+      <p v-else-if="f.saved" class="micro flag-msg ok" role="status">{{f.saved}}</p>
     </article>
   </section>
   <aside class="ws-card tint export-card" data-tour="export" aria-label="Export report">
