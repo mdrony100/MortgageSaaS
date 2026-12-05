@@ -29,7 +29,7 @@ const readDone=computed(()=>Math.min((state.value.statements||[]).length,version
 const readPct=computed(()=>versions.value.length?Math.round(readDone.value/versions.value.length*100):0);
 function retry(){if(state.value.run)act(()=>api(runRoot.value+'/control/retry','POST'),'Pinned run retry requested.')}
 let autoOpened=false;const detailOpen=ref(false);
-watch(()=>state.value,()=>{if(autoOpened||!Object.keys(state.value).length)return;autoOpened=true;openSection.value=guide.value.step});
+watch(()=>state.value,()=>{if(autoOpened||!Object.keys(state.value).length)return;autoOpened=true;openSection.value=guide.value.step;const o=state.value.run?.options;if(o){if(o.workflow)workflow.value=o.workflow;if(o.months)months.value=Number(o.months);if(o.end_month)endMonth.value=o.end_month}});
 function confirmLoan(){loanReady.value=true;openSection.value=2}
 function setSection(id:number,open:boolean){openSection.value=open?id:openSection.value===id?0:openSection.value}
 function onDrop(event:DragEvent){dragging.value=false;const file=event.dataTransfer?.files?.[0];if(!file)return;upload.value=file;addDocument()}
