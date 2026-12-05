@@ -5,7 +5,7 @@ defineProps<{ steps: FlowStep[]; next?: string; detail?: string }>()
 const stateLabel: Record<string, string> = { done: 'Done', current: 'In progress', blocked: 'Needs attention', locked: 'Locked', ready: 'Open' }
 </script>
 <template>
-<ol class="step-row" aria-label="Steps for this loan file">
+<ol class="step-row" data-tour="steps" aria-label="Steps for this loan file">
   <template v-for="(step, index) in steps" :key="step.id">
     <li v-if="index" class="step-link" :class="{ done: steps[index - 1]?.state === 'done' }" aria-hidden="true"></li>
     <li :data-step="step.id" class="step-card" :class="step.state" :aria-current="step.state === 'current' || step.state === 'blocked' ? 'step' : undefined" :title="step.state === 'locked' ? step.lockReason : step.summary">

@@ -24,6 +24,7 @@ use App\Http\Controllers\PaymentRequestController as Payments;
 use App\Http\Controllers\PlanRequestController;
 use App\Http\Controllers\PublicSiteController as Site;
 use App\Http\Controllers\SupportTicketController as Tickets;
+use App\Http\Controllers\UserTourController;
 use App\Http\Controllers\WebsiteInquiryController as Inquiries;
 use App\Http\Controllers\WorkspaceOverviewController as Overview;
 use App\Http\Middleware\SerializeBankReview;
@@ -54,6 +55,7 @@ Route::get('/api/me', function (Request $r) {
 
     return ['user' => $r->user(), 'memberships' => $r->user()->memberships()->with('organization.plan')->get(), 'impersonation' => $imp ? ['admin_name' => User::find($imp['admin_id'])?->name, 'expires_at' => date(DATE_ATOM, (int) $imp['expires_at'])] : null];
 })->middleware('auth:sanctum');
+Route::post('/api/me/tour', [UserTourController::class, 'update'])->middleware('auth:sanctum');
 Route::post('/api/impersonation/stop', function (Request $r) {
     abort_unless(Impersonation::current($r), 409, 'No support session is active.');
     $restored = Impersonation::stop($r, 'returned');

@@ -340,7 +340,7 @@ onUnmounted(() => clearInterval(timer))
   </Fold>
   <Fold title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state === 'locked' ? 'Step 2 first' : steps[2]?.summary" :open="openSection === 3" @toggle="setSection(3, $event)">
       <p v-if="!file.permissions.review" class="muted">A reviewer checks the findings. Questions for you stay with the file notes.</p>
-      <section v-if="file.permissions.review" id="finding-checklist" aria-label="Findings checklist">
+      <section v-if="file.permissions.review" id="finding-checklist" data-tour="flags" aria-label="Findings checklist">
         <div class="section-heading">
           <h3>Findings</h3>
           <span class="badge tally">{{ doneCount }} of {{ (state.findings || []).length }} reviewed</span>

@@ -6,6 +6,7 @@ import { api } from './api'
 import { roleName } from './customerLanguage'
 import CompanySwitcher from './components/CompanySwitcher.vue'
 import CreditWarning from './components/CreditWarning.vue'
+import ProductTour from './components/ProductTour.vue'
 import { LayoutDashboard, FolderOpen, BookOpen, Building2, UserRound, Settings, LifeBuoy, Ticket, LogOut, Menu, ShieldCheck, Eye } from 'lucide-vue-next'
 
 const auth = useAuth(), route = useRoute(), open = ref(false), ending = ref(false)
@@ -51,7 +52,9 @@ const crumbs = computed(() => {
 async function endSupport() { ending.value = true; try { const r = await api('/api/impersonation/stop', 'POST'); location.href = r.redirect || '/admin' } catch { location.href = '/admin' } }
 const bannerEl = ref<HTMLElement | null>(null); const bannerH = ref(0); let ro: ResizeObserver | null = null
 watch(bannerEl, el => { ro?.disconnect(); if (el && typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(() => { bannerH.value = Math.ceil(el.getBoundingClientRect().height) }); ro.observe(el); bannerH.value = Math.ceil(el.getBoundingClientRect().height) } })
-onBeforeUnmount(() => ro?.disconnect())
+function tourMenu(e: Event) { open.value = !!(e as CustomEvent).detail }
+window.addEventListener('mortgage-tour-menu', tourMenu)
+onBeforeUnmount(() => { ro?.disconnect(); window.removeEventListener('mortgage-tour-menu', tourMenu) })
 watch(() => route.path, async () => { open.value = false; await nextTick() })
 </script>
 <template>
@@ -61,7 +64,7 @@ watch(() => route.path, async () => { open.value = false; await nextTick() })
 <aside :class="{ open }">
 <RouterLink class="brand" to="/dashboard"><img v-if="logoOk" class="brand-logo" :src="brandIcon" alt="" width="40" height="40" @error="logoOk = false"><span v-else class="brand-mark" aria-hidden="true">NQ</span>{{ auth.org?.branding?.product_name || 'Non-QM Doc AI' }}</RouterLink>
 <CompanySwitcher/>
-<nav id="app-nav" aria-label="Main navigation"><RouterLink v-for="[url, label, icon] in nav" :key="url" :to="url" :class="{ 'is-active': navOn(url) }" @click="open = false"><component :is="icon" :size="22"/>{{ label }}</RouterLink></nav>
+<nav id="app-nav" aria-label="Main navigation"><RouterLink v-for="[url, label, icon] in nav" :key="url" :to="url" :data-tour="'nav-' + label.toLowerCase().replace(/ /g, '-')" :class="{ 'is-active': navOn(url) }" @click="open = false"><component :is="icon" :size="22"/>{{ label }}</RouterLink></nav>
 </aside>
 <div class="main-shell">
 <header>
@@ -72,5 +75,6 @@ watch(() => route.path, async () => { open.value = false; await nextTick() })
 <main id="main"><CreditWarning v-if="route.path === '/dashboard' && !(blocked && !route.path.startsWith('/settings/profile'))"/><section v-if="blocked && !route.path.startsWith('/settings/profile')" class="blocked-org card" role="alert"><ShieldCheck :size="40" aria-hidden="true"/><h1>{{ blocked.title }}</h1><p>{{ blocked.text }}</p><p v-if="auth.memberships.length > 1" class="muted">You can switch to another company from the menu.</p></section><RouterView v-else :key="route.path + '-' + auth.orgId"/></main>
 <footer>Non-QM Doc AI <span>A person reviews every file. This is not lending advice.</span></footer>
 </div>
+<ProductTour :blocked="!!blocked"/>
 </div>
 </template>

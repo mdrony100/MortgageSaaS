@@ -193,7 +193,7 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
 <Fold title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state==='locked'?'Step 2 first':(openCount?openCount+' to review':(state.reports?.length?'Report ready':''))" :open="openSection===3" @toggle="setSection(3,$event)">
   <p v-if="!internal" class="muted">A reviewer checks the findings. Questions are below.</p>
   <div class="ws-grid review-grid">
-  <section v-if="internal" id="finding-checklist" class="ws-card" aria-label="Findings checklist">
+  <section v-if="internal" id="finding-checklist" data-tour="flags" class="ws-card" aria-label="Findings checklist">
     <div class="ws-card-title split"><span>Flagged items <span v-if="openCount" class="badge amber">{{openCount}} to review</span></span><span class="badge tally">{{doneCount}} of {{(state.findings||[]).length}} reviewed</span></div>
     <div v-if="(state.findings||[]).length" class="bar thin" aria-hidden="true"><i class="green" :style="{width:reviewedPct+'%'}"></i></div>
     <p v-if="!(state.findings||[]).length" class="muted">Nothing was flagged.</p>
@@ -217,7 +217,7 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
       </div>
     </article>
   </section>
-  <aside class="ws-card tint export-card" aria-label="Export report">
+  <aside class="ws-card tint export-card" data-tour="export" aria-label="Export report">
     <h3 class="ws-card-title">Export report<FieldTip text="The report has qualifying income for the months a reviewer confirmed, NSF and overdraft notes kept separate from fees, and open questions. Open findings do not block the download. This is not a loan approval." label="What the report contains"/></h3>
     <template v-if="state.reports?.length">
       <div v-for="(r,ri) in [...state.reports].reverse()" :key="r.id" class="report-block" :class="{older:ri>0}">
