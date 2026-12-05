@@ -18,6 +18,7 @@ use App\Http\Controllers\BankController;
 use App\Http\Controllers\BillingController;
 use App\Http\Controllers\DocumentController as D;
 use App\Http\Controllers\FileController as F;
+use App\Http\Controllers\FileAssistantController as Assist;
 use App\Http\Controllers\OrganizationController as O;
 use App\Http\Controllers\PageCreditController as Credits;
 use App\Http\Controllers\PaymentRequestController as Payments;
@@ -152,6 +153,9 @@ Route::middleware(['auth:sanctum', 'verified', 'org.active', 'throttle:workspace
     Route::delete('files/{file}/shares/{share}', [F::class, 'revoke']);
     Route::post('files/{file}/notes', [F::class, 'note']);
     Route::get('files/{file}/activity', [F::class, 'activity']);
+    Route::get('files/{file}/assistant', [Assist::class, 'index']);
+    Route::post('files/{file}/assistant/messages', [Assist::class, 'store'])->middleware('throttle:file-assistant');
+    Route::delete('files/{file}/assistant', [Assist::class, 'clear']);
     Route::post('files/{file}/documents', [D::class, 'store'])->middleware('throttle:uploads');
     Route::post('documents/{document}/versions', [D::class, 'replace'])->middleware('throttle:uploads');
     Route::get('document-versions/{version}/content', [D::class, 'content']);
