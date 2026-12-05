@@ -732,7 +732,7 @@ button.quiet{background:#fff}
 .file-page .doc-row select{border:1.5px solid #cfd9e6;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:550;background:#fff}
 
 /* ===== Dashboard redesign (Dec 2026) ===== */
-.app-shell .dash-page{--d-teal:#0b86a3;--d-teal-d:#086a85;--d-ink:#14263d;--d-ink2:#3d506a;--d-muted:#5b6b80;--d-line:#e3e9f1;max-width:1192px;color:var(--d-ink)}
+.app-shell .dash-page{--d-teal:#0b86a3;--d-teal-d:#086a85;--d-ink:#14263d;--d-ink2:#3d506a;--d-muted:#5b6b80;--d-line:#e3e9f1;color:var(--d-ink)}
 .app-shell .dash-page h1{font-size:32px;line-height:1.15;letter-spacing:-.035em;font-weight:720;margin:0}
 .app-shell .dash-page h2{font-size:16px;font-weight:680;letter-spacing:-.02em;margin:0}
 .app-shell .dash-head{margin:0 0 22px}
