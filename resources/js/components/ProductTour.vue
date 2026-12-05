@@ -89,7 +89,8 @@ async function pathFor(screen: TourStep['screen']): Promise<string | null> {
     try {
       const r = await api('/api/files?organization_id=' + auth.orgId)
       const files = (r.data || []).filter((f: any) => !f.archived_at)
-      fileId = (files.find((f: any) => f.module === 'bank') || files[0])?.id ?? null
+      const ready = (f: any) => ['NeedsReview', 'PartiallyCompleted', 'Completed', 'Ready for review'].includes(f.latest_run_status)
+      fileId = (files.find((f: any) => f.module === 'bank' && ready(f)) || files.find((f: any) => f.module === 'bank') || files[0])?.id ?? null
     } catch { fileId = null }
   }
   return fileId ? '/files/' + fileId : null
@@ -132,8 +133,9 @@ async function settle(s: TourStep, my: number) {
     const d = document.querySelector<HTMLElement>(sel)
     if (d instanceof HTMLDetailsElement) {
       if (!d.open && !d.classList.contains('fold-locked')) d.querySelector('summary')?.click()
-    } else if (d?.dataset.panel && !visible(d) && !d.classList.contains('fold-locked')) {
-      // Step panels sit beside a step menu: pick the step to show it.
+    } else if (d?.dataset.panel && !visible(d)) {
+      // Open the matching left-menu step, even if it is still locked, so the tour can show Process or Review
+      // on a first login when those steps are not available yet.
       document.querySelector<HTMLElement>(`[data-step-nav="${d.dataset.panel}"]`)?.click()
     }
   }

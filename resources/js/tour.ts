@@ -1,6 +1,10 @@
-// Steps for the first-login tour. Copy and order were approved by Rony (Dec 2026).
+// Steps for the first-login tour. Copy and order follow the Dec 2026 UI
+// (two-column loan file page, Share in the header, notes on the files list, Advanced modal).
 // A step highlights real elements marked with data-tour="…". If none are on the page,
 // the card is shown in the middle of the screen instead.
+//
+// Later: add an "AI file assistant" step in the more phase (button above the tour icon).
+// That design is separate, so do not add the step yet.
 
 export type TourScreen = 'dashboard' | 'files' | 'file'
 
@@ -15,7 +19,7 @@ export type TourStep = {
   targets?: string[]
   /** Used when none of `targets` are on the page. */
   fallback?: string[]
-  /** <details> elements to open first (CSS selectors). Locked folds are left alone. */
+  /** <details> or step panels to open first (CSS selectors). Locked folds are left alone. */
   openDetails?: string[]
   /** The target lives in the side menu, so open it on small screens. */
   menu?: boolean
@@ -44,7 +48,7 @@ export const STEPS: TourStep[] = [
     title: 'Need a recap?', body: 'Open Help anytime, or tap the tour icon in the corner to walk through this again.' },
 
   { id: 'choice', kind: 'choice', phase: 'core', screen: 'dashboard', remember: true,
-    title: "You've got the basics!\nWant to see more?", body: 'Take a quick look at tabs, exports, notes, team and plan.' },
+    title: "You've got the basics!\nWant to see more?", body: 'Take a quick look at the step menu, notes, sharing, and more.' },
 
   { id: 'more-numbers', kind: 'spot', phase: 'more', screen: 'dashboard', targets: [t('stats')],
     title: 'Your dashboard numbers', body: 'These counts show files, reviews, and flags across your company.' },
@@ -56,14 +60,16 @@ export const STEPS: TourStep[] = [
     title: 'Notes and audit history', body: 'Open a file’s notes and history from the Actions column. You can add a shared note there.' },
   { id: 'more-doc-tabs', kind: 'spot', phase: 'more', screen: 'file', targets: [t('doc-tabs')],
     title: 'Pick the document type', body: 'Switch between Bank statements, Appraisal, and Rental income on the same file.' },
+  { id: 'more-share', kind: 'spot', phase: 'more', screen: 'file', targets: [t('share')],
+    title: 'Share this file', body: 'Use the Share button next to Edit file to share this loan file with a teammate.' },
   { id: 'more-steps', kind: 'spot', phase: 'more', screen: 'file', targets: [t('steps')],
-    title: 'How the steps work', body: "Teal is the step you're on. Green is done, grey is locked, and red means try again." },
+    title: 'The step menu', body: 'Use the left menu to open Documents, Process, or Review. Teal is current, green is done, grey is locked.' },
+  { id: 'more-advanced', kind: 'spot', phase: 'more', screen: 'file', targets: [t('advanced')], fallback: [t('fold-2')], openDetails: [t('fold-2')],
+    title: 'Advanced', body: 'On the Process step, open Advanced to see the scan history in a large window.' },
   { id: 'more-flags', kind: 'spot', phase: 'more', screen: 'file', targets: [t('flags')], fallback: [t('fold-3')], openDetails: [t('fold-3')],
     title: 'Review a flagged item', body: 'Open the source page, then Accept or Dismiss. A person makes the decision.' },
   { id: 'more-export', kind: 'spot', phase: 'more', screen: 'file', targets: [t('export')], fallback: [t('fold-3')], openDetails: [t('fold-3')],
     title: 'Export the report', body: 'Download PDF, Excel, or CSV when a report is ready. This is not a loan approval.' },
-  { id: 'more-share', kind: 'spot', phase: 'more', screen: 'file', targets: [t('share')],
-    title: 'Share this file', body: 'Use the Share button next to Edit file to share this loan file with a teammate.' },
   { id: 'more-team', kind: 'spot', phase: 'more', screen: 'dashboard',
     targets: [t('nav-guidelines'), t('nav-team'), t('nav-my-account'), t('nav-plan'), t('nav-support-tickets')], menu: true,
     title: 'Team, Plan, and Support', body: 'Invite colleagues, check page credits, read Guidelines, or open a support ticket.' },

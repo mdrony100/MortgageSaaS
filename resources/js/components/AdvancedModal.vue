@@ -3,7 +3,7 @@ const open = defineModel<boolean>({ default: false })
 </script>
 
 <template>
-  <button type="button" class="advanced-trigger" :aria-expanded="open ? 'true' : 'false'" @click="open = true">Advanced</button>
+  <button type="button" class="advanced-trigger" data-tour="advanced" :aria-expanded="open ? 'true' : 'false'" @click="open = true">Advanced</button>
   <div v-if="open" class="modal-backdrop" @click.self="open = false">
     <section class="modal advanced-modal" v-focus-trap="() => (open = false)" role="dialog" aria-modal="true" aria-labelledby="advanced-title">
       <div class="section-heading">
