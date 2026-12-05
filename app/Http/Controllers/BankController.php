@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Bank\BankStatus;
 use App\Bank\CalculateIncome;
+use App\Bank\CurrencyInference;
 use App\Bank\Ledger;
 use App\Bank\Money;
 use App\Bank\Reports\Export;
@@ -310,12 +311,30 @@ class BankController extends Controller
             $u = User::findOrFail($d['assignee']);
             abort_unless(Gate::forUser($u)->allows('review', $file), 422, 'Assignee must have reviewer role AND file access');
         }
-        if (in_array($d['status'], ['resolved', 'rejected'], true)) {
-            abort_unless($reason['reason_code'] && trim($reason['notes'] ?? '') !== '', 422, 'Resolution/rejection requires an explanation');
+        if (in_array($d['status'], ['resolved', 'rejected'], true) && trim($reason['notes'] ?? '') === '') {
+            // One-click Accept / Dismiss: the reviewer's decision is still recorded with an explicit "no note" explanation.
+            $reason['notes'] = 'One-click reviewer decision: '.($d['status'] === 'rejected' ? 'dismissed' : $d['status']).' (no note added)';
         }
-        Ledger::append('bank_finding_reviews', $run, (string) Str::uuid(), $d + $reason + ['finding_id' => $findingId, 'actor_id' => $r->user()->id, 'reason_version' => config('bank.reason_version')]);
+        $message = 'Finding history preserved';
+        DB::transaction(function () use ($run, $d, $reason, $findingId, $r, $file, &$message) {
+            Run::whereKey($run->id)->lockForUpdate()->first();
+            Ledger::append('bank_finding_reviews', $run, (string) Str::uuid(), $d + $reason + ['finding_id' => $findingId, 'actor_id' => $r->user()->id, 'reason_version' => config('bank.reason_version')]);
+            // Accepting an "unknown currency" flag confirms the workspace currency for statements whose currency
+            // was left blank. A statement that states a different currency is never relabelled.
+            $finding = Ledger::query('bank_findings', $run)->where('id', $findingId)->first();
+            $fd = $finding ? (Ledger::decode($finding)['data'] ?? []) : [];
+            if (($fd['code'] ?? null) === 'unsupported_currency' && in_array($d['status'], ['reviewed', 'resolved'], true)) {
+                $currency = CurrencyInference::workspaceCurrency($file->organization_id);
+                foreach (ReviewState::statements($run) as $s) {
+                    if (($s['data']['document_version_id'] ?? null) === ($fd['document_version_id'] ?? null) && empty($s['data']['currency'])) {
+                        Ledger::append('bank_reviews', $run, (string) Str::uuid(), ['kind' => 'statement', 'statement_id' => $s['id'], 'statement_correction' => ['currency' => $currency], 'reason_code' => 'source_verified', 'notes' => 'Reviewer accepted the currency flag: statement amounts confirmed as '.$currency.'. '.($reason['notes'] ?? ''), 'target' => 'statement:'.$s['id'], 'actor_id' => $r->user()->id, 'reason_version' => config('bank.reason_version')]);
+                        $message = 'Currency confirmed as '.$currency.'; recalculate income to update the figures';
+                    }
+                }
+            }
+        });
 
-        return response()->json(['message' => 'Finding history preserved'], 201);
+        return response()->json(['message' => $message], 201);
     }
 
     public function calculate(Request $r, LoanFile $file, string $runId)

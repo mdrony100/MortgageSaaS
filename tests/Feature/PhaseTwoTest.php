@@ -303,7 +303,7 @@ class PhaseTwoTest extends TestCase
         $this->assertLessThan(20000000, $c['data']['eligible_minor']);
     }
 
-    public function test_nsf_fees_are_not_events_and_negative_days_not_inferred_from_closing(): void
+    public function test_nsf_fees_are_not_counted_twice_fee_only_events_count_once_and_negative_days_not_inferred(): void
     {
         $s = F::statement();
         $tx = [];
@@ -313,7 +313,9 @@ class PhaseTwoTest extends TestCase
         $m = RiskMetrics::nsf($tx, [['data' => $s + ['document_version_id' => 1]]]);
         $this->assertSame(1, $m['cumulative']['nsf_events']);
         $this->assertSame(3500, $m['cumulative']['nsf_fee_minor']);
-        $this->assertSame(0, $m['cumulative']['overdraft_events']);
+        // "Overdraft fee" has no event row that day, so the fee is the only trace of the overdraft.
+        $this->assertSame(1, $m['cumulative']['overdraft_events']);
+        $this->assertSame(2000, $m['cumulative']['overdraft_fee_minor']);
         $this->assertNull($m['negative_balance_days']);
     }
 

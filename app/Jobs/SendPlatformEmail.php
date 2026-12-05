@@ -17,9 +17,11 @@ class SendPlatformEmail implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
-    public int $tries = 3;
+    // Mail servers drop idle or slow connections (SMTP 451). Retry with growing gaps; after the last try
+    // the job lands in failed_jobs and the failure is logged.
+    public int $tries = 4;
 
-    public array $backoff = [60, 300];
+    public array $backoff = [30, 120, 600];
 
     public function __construct(
         public string $to,
@@ -38,7 +40,8 @@ class SendPlatformEmail implements ShouldQueue
 
     public function failed(\Throwable $e): void
     {
-        Log::warning('Owner console email failed', ['exception_type' => get_class($e)]);
+        // Recipient addresses are not logged; only the domain helps tell which provider refused it.
+        Log::error('Platform email failed after all retries', ['exception_type' => get_class($e), 'message' => preg_replace('/[^\s@<>"]+@/', '***@', mb_substr($e->getMessage(), 0, 300)), 'recipient_domain' => substr(strrchr($this->to, '@') ?: '', 1), 'subject' => $this->subject, 'attempts' => $this->attempts()]);
     }
 
     /**

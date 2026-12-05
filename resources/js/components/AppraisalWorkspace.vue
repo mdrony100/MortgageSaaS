@@ -114,14 +114,21 @@ function findingTitle(f: any) {
   return String(f.data?.category || f.data?.code || 'Potential issue').replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase())
 }
 function isClosed(f: any) { return closedFinding.includes(f.status) }
-async function decide(f: any, status: string) {
-  f.next = status
-  await command('finding', { finding_id: f.id, status })
+async function decide(f: any, status: string, note = '') {
+  f.next = status; f.error = ''; f.saved = ''
+  busy.value = true
+  try {
+    await api(rr.value + '/finding', 'POST', { finding_id: f.id, status, notes: note })
+    const id = f.id
+    await load()
+    const fresh = (state.value.findings || []).find((x: any) => x.id === id)
+    if (fresh) { fresh.saved = status === 'dismissed' ? 'Dismissed' : status === 'reviewed' ? 'Accepted' : 'Saved'; fresh.addingNote = false }
+  } catch (e: any) {
+    f.error = e.message || 'Could not save this decision. Try again.'
+  } finally { busy.value = false }
 }
 async function saveFindingNote(f: any) {
-  notes.value = f.noteDraft || notes.value
-  await command('finding', { finding_id: f.id, status: f.next || 'reviewed' })
-  f.addingNote = false
+  await decide(f, f.next || 'reviewed', f.noteDraft || '')
 }
 
 watch(() => props.file.id, () => { runId.value = ''; selected.value = []; classifications.value = {}; state.value = {}; source.value = null; input.value = freshInput(); loanReady.value = false; contextHydrated.value = false; openSection.value = 0; autoOpened = false; tab.value = ''; load() })
@@ -195,7 +202,7 @@ onUnmounted(() => clearInterval(timer))
 <section class="card guided-review" role="tabpanel">
   <div class="review-title"><h2 class="sr-only">{{ module === 'dscr' ? 'Rental income review' : 'Appraisal / Rental Income Review' }}</h2><HowItWorks /></div>
   <p v-if="busy" role="status">Saving…</p>
-  <p v-if="error" role="alert" class="alert error">{{ error }}</p>
+  <p v-if="error" role="alert" class="alert error toast-error"><span>{{ error }}</span><button type="button" @click="error = ''">Close</button></p>
   <p v-if="state.audience === 'restricted'">{{ state.notice }}</p>
   <template v-else>
   <GuidedSteps :steps="steps" :next="guide.title" :detail="guide.body" />
@@ -363,6 +370,8 @@ onUnmounted(() => clearInterval(timer))
             <textarea v-model="f.noteDraft" maxlength="4000" />
             <button type="button" :disabled="busy" @click="saveFindingNote(f)">Save note</button>
           </label>
+          <p v-if="f.error" class="alert error flag-msg" role="alert">{{ f.error }}</p>
+          <p v-else-if="f.saved" class="micro flag-msg ok" role="status">{{ f.saved }}</p>
           <details class="advanced">
             <summary>More decisions</summary>
             <label>Disposition
@@ -370,7 +379,7 @@ onUnmounted(() => clearInterval(timer))
                 <option v-for="s in ['reviewed', 'resolved', 'needs_follow_up', 'reopened', 'dismissed']" :key="s" :value="s">{{ s.replaceAll('_', ' ') }}</option>
               </select>
             </label>
-            <button type="button" :disabled="busy" @click="command('finding', { finding_id: f.id, status: f.next || 'reviewed' })">Append disposition with reason</button>
+            <button type="button" :disabled="busy" @click="decide(f, f.next || 'reviewed', notes)">Append disposition with reason</button>
           </details>
         </article>
       </section>
@@ -473,7 +482,7 @@ onUnmounted(() => clearInterval(timer))
               <DataPanel :show-evidence="true" :data="f.data" />
               <button v-for="ref in sourceRefs(f)" :key="'src-' + (ref.document_version_id || ref.field_id)" type="button" @click="source = ref">Source V{{ ref.document_version_id }} · Page {{ ref.page || 1 }}</button>
               <select v-model="f.next" :aria-label="'Status for ' + (f.data.category || 'finding')"><option v-for="s in ['reviewed', 'resolved', 'needs_follow_up', 'reopened', 'dismissed']" :key="s">{{ s }}</option></select>
-              <button type="button" @click="command('finding', { finding_id: f.id, status: f.next || 'reviewed' })">Append disposition with reason</button>
+              <button type="button" @click="decide(f, f.next || 'reviewed', notes)">Append disposition with reason</button>
             </article>
           </div>
           <div v-else-if="tab === 'revisions'">

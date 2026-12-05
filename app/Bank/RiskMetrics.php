@@ -36,6 +36,8 @@ class RiskMetrics
         }
         $usdTx = array_values(array_filter($tx, fn ($t) => isset($t['statement_id']) ? ($currencies[$t['statement_id']] ?? null) === 'USD' : ! $unsupported));
         $mode = $policy['nsf_counting_mode'] ?? 'reference_per_day';
+        $feeRows = [];
+        $eventDays = [];
         foreach ($usdTx as $t) {
             if ($t['posting_date'] && ((isset($scope['start']) && $t['posting_date'] < $scope['start']) || (isset($scope['end']) && $t['posting_date'] > $scope['end']))) {
                 continue;
@@ -55,7 +57,9 @@ class RiskMetrics
             $key = $t['account_key'].':'.$t['posting_date'].':'.$kind.':'.($mode === 'transaction_row' ? $t['id'] : ($ref ?: $t['id']));
             if ($fee) {
                 $monthly[$month][$kind.'_fee_minor'] += $t['debit_minor'] ?? 0;
+                $feeRows[] = ['month' => $month, 'kind' => $kind, 'day' => $t['account_key'].':'.$t['posting_date'].':'.$kind, 'id' => $t['id']];
             } else {
+                $eventDays[$t['account_key'].':'.$t['posting_date'].':'.$kind] = true;
                 if (! isset($eventKeys[$key])) {
                     $monthly[$month][$kind.'_events']++;
                     $eventKeys[$key] = true;
@@ -64,7 +68,21 @@ class RiskMetrics
             $monthly[$month]['evidence'][] = ['transaction_id' => $t['id'], 'type' => $kind, 'fee' => $fee, 'event_reference' => $ref];
             $sources[] = $t['id'];
         }
-        // A fee is not automatically another event. Fee-only events remain unknown, not inferred.
+        // A fee charged alongside its event row is never counted twice. A fee row with no event row that day
+        // (e.g. "NSF RETURNED ITEM FEE", "OVERDRAFT FEE") is the only trace of the event, so it counts once.
+        foreach ($feeRows as $f) {
+            if (isset($eventDays[$f['day']])) {
+                continue;
+            }
+            $eventDays[$f['day']] = true;
+            $monthly[$f['month']][$f['kind'].'_events']++;
+            foreach ($monthly[$f['month']]['evidence'] as &$e) {
+                if ($e['transaction_id'] === $f['id']) {
+                    $e['event_from_fee'] = true;
+                }
+            }
+            unset($e);
+        }
         $counts = ['nsf_events' => 0, 'overdraft_events' => 0, 'nsf_fee_minor' => 0, 'overdraft_fee_minor' => 0];
         foreach ($monthly as $m) {
             foreach ($counts as $k => $v) {
@@ -75,7 +93,7 @@ class RiskMetrics
         $threshold = $policy['nsf_review_event_threshold'] ?? null;
         $conditions = $threshold !== null && ($counts['nsf_events'] + $counts['overdraft_events']) >= $threshold ? [['rule' => 'nsf-threshold-v1', 'observation' => 'Observed NSF/OD event count meets configured review threshold; request explanation, never decline', 'threshold' => $threshold, 'threshold_status' => ($policy['approved_thresholds'] ?? false) ? 'approved' : 'example-only', 'source_transaction_ids' => $sources]] : [];
 
-        return ['review_conditions' => $conditions, 'rule' => 'nsf-v1', 'scope' => $scope, 'currency' => 'USD', 'unsupported_currency_document_ids' => array_values(array_unique($unsupported)), 'currency_notice' => 'Only USD monetary metrics aggregated; unsupported currencies are flagged, never converted or combined', 'counting_mode' => $mode, 'counting_convention' => $mode === 'transaction_row' ? 'Explicit non-fee source rows; fee rows are fees only.' : 'Explicit non-fee events grouped by account/date/reference; missing references retain separate source rows. Fees do not add events.', 'convention_note' => $policy['nsf_convention'] ?? null, 'monthly' => $monthly, 'cumulative' => $counts, 'lowest_observed_balance_minor' => $lowest, 'negative_balance_days' => $negative['days'], 'negative_days_status' => $negative['status'], 'negative_days_coverage' => $negative['coverage'], 'observed_vs_derived' => 'Events/fees observed; monthly/cumulative sums derived', 'coverage' => array_map(fn ($s) => ['document_version_id' => $s['data']['document_version_id'], 'start' => $s['data']['period_start'], 'end' => $s['data']['period_end']], $statements), 'source_transaction_ids' => $sources, 'action' => 'Review conditions only; no automatic decline'];
+        return ['review_conditions' => $conditions, 'rule' => 'nsf-v1', 'scope' => $scope, 'currency' => 'USD', 'unsupported_currency_document_ids' => array_values(array_unique($unsupported)), 'currency_notice' => 'Only USD monetary metrics aggregated; unsupported currencies are flagged, never converted or combined', 'counting_mode' => $mode, 'counting_convention' => $mode === 'transaction_row' ? 'Explicit non-fee source rows; a fee row with no event row that day counts as one event.' : 'Explicit non-fee events grouped by account/date/reference; missing references retain separate source rows. A fee row with no event row that day counts as one event; fees never add a second event.', 'convention_note' => $policy['nsf_convention'] ?? null, 'monthly' => $monthly, 'cumulative' => $counts, 'lowest_observed_balance_minor' => $lowest, 'negative_balance_days' => $negative['days'], 'negative_days_status' => $negative['status'], 'negative_days_coverage' => $negative['coverage'], 'observed_vs_derived' => 'Events/fees observed; monthly/cumulative sums derived', 'coverage' => array_map(fn ($s) => ['document_version_id' => $s['data']['document_version_id'], 'start' => $s['data']['period_start'], 'end' => $s['data']['period_end']], $statements), 'source_transaction_ids' => $sources, 'action' => 'Review conditions only; no automatic decline'];
     }
 
     private static function negativeDays(array $tx, array $statements, array $policy, array $scope = []): array

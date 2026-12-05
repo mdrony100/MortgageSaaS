@@ -14,9 +14,11 @@ class SendAuthNotification implements ShouldQueue
 {
     use Queueable;
 
-    public int $tries = 3;
+    // Mail servers drop idle or slow connections (SMTP 451). Retry with growing gaps; after the last try
+    // the job lands in failed_jobs and the failure is logged.
+    public int $tries = 4;
 
-    public array $backoff = [60, 300];
+    public array $backoff = [30, 120, 600];
 
     public function __construct(public string $kind, public int $userId, public ?string $token = null) {}
 

@@ -139,8 +139,10 @@ class AppraisalController extends Controller
 
                 return ['status' => $r->status];
             }abort_unless(in_array($r->status, ['NeedsReview', 'Completed', 'Failed'], true), 422, 'Wait for processing');
-            $d = $q->validate(['notes' => 'required|string|max:4000']);
-            $notes = Ledger::redact($d['notes']);
+            // One-click finding decisions (Accept / Dismiss) need no typed note; the audit row records that none was given.
+            $d = $q->validate(['notes' => ($action === 'finding' ? 'nullable' : 'required').'|string|max:4000']);
+            $typed = trim((string) ($d['notes'] ?? ''));
+            $notes = $typed !== '' ? Ledger::redact($typed) : 'One-click reviewer decision: '.str_replace('_', ' ', (string) $q->input('status', 'reviewed')).' (no note added)';
             $common = ['actor_id' => $q->user()->id, 'notes' => $notes, 'at' => now()->toIso8601String()];
             $key = (string) Str::uuid();
             switch ($action) {

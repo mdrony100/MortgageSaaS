@@ -928,7 +928,9 @@ class PhaseThreeTest extends TestCase
         $this->command($r, 'confirm', ['field_id' => $field['id'], 'value' => 'TEST source confirmed'])->assertCreated();
         $this->command($r, 'inputs', ['input' => $this->inputs()])->assertCreated();
         $finding = Store::findings($r)[0];
-        $this->postJson($this->root().'/runs/'.$r->id.'/finding', ['finding_id' => $finding['id'], 'status' => 'resolved', 'notes' => '   '])->assertUnprocessable();
+        // One-click decisions need no typed note; the audit row says none was given.
+        $row = $this->postJson($this->root().'/runs/'.$r->id.'/finding', ['finding_id' => $finding['id'], 'status' => 'resolved', 'notes' => '   '])->assertCreated()->json();
+        $this->assertSame('One-click reviewer decision: resolved (no note added)', $row['data']['notes']);
         $this->command($r, 'finding', ['finding_id' => $finding['id'], 'status' => 'reviewed'])->assertCreated();
         $report = $this->command($r, 'report')->assertCreated()->json();
         $url = $this->root().'/runs/'.$r->id.'/reports/'.$report['id'].'/pdf';

@@ -129,6 +129,13 @@ class Pipeline
                 $d = app(StatementExtractor::class)->extract($manifest, $run, $version->id, $tmp.'/derived');
                 // Model output is validated even when supplied by a test adapter.
                 $d = ExtractionSchema::validate(array_intersect_key($d, ExtractionSchema::jsonSchema()['properties']), array_column($manifest['pages'], 'number'));
+                // A blank currency (common when the statement only shows "$" amounts) falls back to the workspace
+                // currency unless the statement shows another currency. Foreign statements stay flagged.
+                $currency = CurrencyInference::infer($d, implode("\n", array_column($manifest['pages'], 'text')), $run->organization_id);
+                if ($d['currency'] === null && $currency['currency'] !== null) {
+                    $d['currency'] = $currency['currency'];
+                    $d['currency_basis'] = $currency['basis'];
+                }
                 $account = Ledger::hash([$d['institution'], $d['holder'], $d['masked_account']]);
                 $statement = Ledger::append('bank_statements', $run, (string) $version->id, array_diff_key($d, ['transactions' => true]) + ['account_key' => $account, 'document_version_id' => $version->id, 'account_identity_status' => 'unverified_candidate', 'metadata' => $manifest['metadata']]);
                 $dedup = [];
@@ -190,6 +197,9 @@ class Pipeline
         foreach (Reconcile::continuity(Ledger::rows('bank_statements', $run), $tolerance) as $i => $f) {
             $partial = true;
             $this->finding($run, 'continuity:'.$i, $f);
+        }
+        foreach (LargeDeposits::find(Ledger::rows('bank_statements', $run), Ledger::rows('bank_transactions', $run), $policy) as $deposit) {
+            $this->finding($run, 'large_deposit:'.$deposit['transaction_id'], ['category' => 'review_condition', 'code' => 'large_deposit', 'severity' => 'review', 'rule' => LargeDeposits::RULE, 'observation' => $deposit['observation'], 'document_version_id' => $deposit['document_version_id'], 'page' => $deposit['page'], 'transaction_id' => $deposit['transaction_id'], 'deposit' => $deposit, 'explanation' => 'A large or unusual deposit needs a source (for example a letter of explanation or the matching document). This is not proof of a problem and does not change income by itself.', 'action' => 'Ask the borrower to source this deposit, then include or exclude it from income']);
         }
         app(TransferEngine::class)->match($run);
         $snapshot = app(CalculateIncome::class)->calculate($run);
