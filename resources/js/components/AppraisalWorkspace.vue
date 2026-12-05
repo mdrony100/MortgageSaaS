@@ -114,17 +114,19 @@ function findingTitle(f: any) {
   return String(f.data?.category || f.data?.code || 'Potential issue').replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase())
 }
 function isClosed(f: any) { return closedFinding.includes(f.status) }
+// Per-item feedback lives outside the polled findings list so a refresh cannot wipe it.
+const flagMsg = ref<Record<number, { ok?: string, err?: string }>>({})
 async function decide(f: any, status: string, note = '') {
-  f.next = status; f.error = ''; f.saved = ''
+  f.next = status
+  flagMsg.value = { ...flagMsg.value, [f.id]: {} }
   busy.value = true
   try {
     await api(rr.value + '/finding', 'POST', { finding_id: f.id, status, notes: note })
-    const id = f.id
+    flagMsg.value = { ...flagMsg.value, [f.id]: { ok: status === 'dismissed' ? 'Dismissed' : status === 'reviewed' ? 'Accepted' : 'Saved' } }
+    f.addingNote = false
     await load()
-    const fresh = (state.value.findings || []).find((x: any) => x.id === id)
-    if (fresh) { fresh.saved = status === 'dismissed' ? 'Dismissed' : status === 'reviewed' ? 'Accepted' : 'Saved'; fresh.addingNote = false }
   } catch (e: any) {
-    f.error = e.message || 'Could not save this decision. Try again.'
+    flagMsg.value = { ...flagMsg.value, [f.id]: { err: e.message || 'Could not save this decision. Try again.' } }
   } finally { busy.value = false }
 }
 async function saveFindingNote(f: any) {
@@ -370,8 +372,8 @@ onUnmounted(() => clearInterval(timer))
             <textarea v-model="f.noteDraft" maxlength="4000" />
             <button type="button" :disabled="busy" @click="saveFindingNote(f)">Save note</button>
           </label>
-          <p v-if="f.error" class="alert error flag-msg" role="alert">{{ f.error }}</p>
-          <p v-else-if="f.saved" class="micro flag-msg ok" role="status">{{ f.saved }}</p>
+          <p v-if="flagMsg[f.id]?.err" class="alert error flag-msg" role="alert">{{ flagMsg[f.id].err }}</p>
+          <p v-else-if="flagMsg[f.id]?.ok" class="micro flag-msg ok" role="status">{{ flagMsg[f.id].ok }}</p>
           <details class="advanced">
             <summary>More decisions</summary>
             <label>Disposition

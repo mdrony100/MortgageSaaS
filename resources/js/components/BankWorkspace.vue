@@ -33,7 +33,9 @@ watch(()=>state.value,()=>{if(autoOpened||!Object.keys(state.value).length)retur
 function confirmLoan(){loanReady.value=true;openSection.value=2}
 function setSection(id:number,open:boolean){openSection.value=open?id:openSection.value===id?0:openSection.value}
 function onDrop(event:DragEvent){dragging.value=false;const file=event.dataTransfer?.files?.[0];if(!file)return;upload.value=file;addDocument()}
-async function quickFinding(f:any,status:string,note=''){f.nextStatus=status;f.error='';f.saved='';busy.value=true;try{const r:any=await api(runRoot.value+'/findings/'+f.id,'POST',{status,reason_code:reason.value==='other'&&!note.trim()?'review_complete':reason.value,notes:note,...(f.assigneeInput?{assignee:Number(f.assigneeInput)}:{})});const id=f.id;await load();const fresh=(state.value.findings||[]).find((x:any)=>x.id===id);const msg=r?.message&&r.message!=='Finding history preserved'?r.message:(status==='rejected'?'Dismissed':'Accepted');if(fresh){fresh.saved=msg;fresh.addingNote=false}notice.value=msg}catch(e:any){f.error=e.message||'Could not save this decision. Try again.'}finally{busy.value=false}}
+// Per-item feedback lives outside the polled findings list so a refresh cannot wipe it.
+const flagMsg=ref<Record<number,{ok?:string,err?:string}>>({});
+async function quickFinding(f:any,status:string,note=''){f.nextStatus=status;flagMsg.value={...flagMsg.value,[f.id]:{}};busy.value=true;try{const r:any=await api(runRoot.value+'/findings/'+f.id,'POST',{status,reason_code:reason.value==='other'&&!note.trim()?'review_complete':reason.value,notes:note,...(f.assigneeInput?{assignee:Number(f.assigneeInput)}:{})});const msg=r?.message&&r.message!=='Finding history preserved'?r.message:(status==='rejected'?'Dismissed':'Accepted');flagMsg.value={...flagMsg.value,[f.id]:{ok:msg}};f.addingNote=false;await load();notice.value=msg}catch(e:any){flagMsg.value={...flagMsg.value,[f.id]:{err:e.message||'Could not save this decision. Try again.'}}}finally{busy.value=false}}
 let poll:ReturnType<typeof setInterval>;
 async function load(){try{const prior=state.value.run?.status;state.value=await api(root.value+(runId.value?'?run_id='+encodeURIComponent(runId.value):''));if(state.value.run)runId.value=state.value.run.id;if(['Queued','Validating','Extracting','Reconciling','Analyzing'].includes(prior)&&['Completed','PartiallyCompleted','NeedsReview','Failed'].includes(state.value.run?.status))emit('refresh');for(const statement of state.value.statements||[])statement.edit={};if(!selectedVersions.value.length)selectedVersions.value=props.file.documents.filter((d:any)=>d.category!=='fixture').map((d:any)=>d.versions.at(-1)?.id).filter(Boolean);}catch(e:any){error.value=e.message;if([403,404].includes(e.status)){state.value={};source.value=null;emit('refresh')}}}
 async function act(fn:()=>Promise<any>,text:string){error.value='';busy.value=true;try{const r=await fn();notice.value=text;await load();return r}catch(e:any){error.value=e.message}finally{busy.value=false}}
@@ -215,8 +217,8 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
         <label>Note for this item<textarea v-model="f.noteDraft" maxlength="2000"/></label>
         <button type="button" :disabled="busy" @click="quickFinding(f,f.nextStatus||'reviewed',f.noteDraft||'')">Save note</button>
       </div>
-      <p v-if="f.error" class="alert error flag-msg" role="alert">{{f.error}}</p>
-      <p v-else-if="f.saved" class="micro flag-msg ok" role="status">{{f.saved}}</p>
+      <p v-if="flagMsg[f.id]?.err" class="alert error flag-msg" role="alert">{{flagMsg[f.id].err}}</p>
+      <p v-else-if="flagMsg[f.id]?.ok" class="micro flag-msg ok" role="status">{{flagMsg[f.id].ok}}</p>
     </article>
   </section>
   <aside class="ws-card tint export-card" data-tour="export" aria-label="Export report">
