@@ -35,7 +35,7 @@ const initial=computed(()=>(auth.user?.name||'You').trim().charAt(0).toUpperCase
 <div class="file-assistant" :class="{open,expanded}">
   <button type="button" class="fa-fab" :class="{active:open}" :aria-expanded="open" aria-controls="file-assistant-panel" aria-label="File assistant" data-tour="file-assistant" @click="show"><Sparkles :size="24" aria-hidden="true"/><span class="fa-fab-tip" aria-hidden="true">File assistant</span></button>
   <aside v-if="open" id="file-assistant-panel" class="fa-panel" role="dialog" aria-label="File assistant">
-    <header class="fa-head">
+    <div class="fa-head">
       <span class="fa-mark" aria-hidden="true"><Sparkles :size="18"/></span>
       <div class="fa-copy"><h2>File assistant</h2><span class="fa-name" :title="file.name">{{file.name}}</span><span class="fa-scope"><ShieldCheck :size="12" aria-hidden="true"/>Answers only from this file</span></div>
       <div class="fa-tools">
@@ -43,7 +43,7 @@ const initial=computed(()=>(auth.user?.name||'You').trim().charAt(0).toUpperCase
         <button type="button" class="fa-icon fa-size" :title="expanded?'Collapse':'Expand'" :aria-label="expanded?'Collapse assistant':'Expand assistant'" :aria-pressed="expanded" @click="toggleSize"><Minimize2 v-if="expanded" :size="17"/><Maximize2 v-else :size="17"/></button>
         <button type="button" class="fa-icon" title="Close" aria-label="Close assistant" @click="close"><X :size="19"/></button>
       </div>
-    </header>
+    </div>
     <div ref="list" class="fa-messages" aria-live="polite">
       <div v-if="!messages.length" class="fa-msg bot"><span class="fa-av"><Sparkles :size="13"/></span><div class="fa-bubble"><p>I can answer questions using only this loan file’s statements, flags, income, and documents. I won’t use other files or general mortgage advice.</p><p>Ask a question, or pick a suggestion below.</p></div></div>
       <div v-for="m in messages" :key="m.id" class="fa-msg" :class="m.role==='user'?'user':'bot'">
