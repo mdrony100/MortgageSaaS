@@ -8,6 +8,7 @@ import { UploadCloud, ShieldCheck, FileText, ArrowRight, RefreshCw, Play, Loader
 import IssueReview from './IssueReview.vue'
 import GuidedSteps from './GuidedSteps.vue'
 import Fold from './Fold.vue'
+import AdvancedModal from './AdvancedModal.vue'
 import HowItWorks from './HowItWorks.vue'
 import FieldTip from './FieldTip.vue'
 import { appraisalTabLabel, documentTypeLabel, documentTypeOptions, explainIntegrity, explainStatus, failureGuide, flowFor, guessDocumentType, guideFor, helpText, occupancyOptions, optionLabel, readingProgress, reviewIssues, smoothScroll, transactionOptions } from '../customerLanguage'
@@ -164,6 +165,7 @@ const guide = computed(() => {
 })
 watch(guide, (g) => emit('guide', g), { immediate: true })
 const openSection = ref(0)
+const advancedOpen = ref(false)
 const running = computed(() => ['Queued', 'Validating', 'Extracting', 'Reconciling', 'Analyzing'].includes(state.value.run?.status || ''))
 const loanSummary = computed(() => `${optionLabel(occupancyOptions, context.value.loan_occupancy)} · ${optionLabel(transactionOptions, context.value.transaction)} · ${context.value.units} unit${context.value.units === 1 ? '' : 's'}`)
 const findingSummary = computed(() => {
@@ -329,8 +331,7 @@ onUnmounted(() => clearInterval(timer))
       </form>
       <div v-else class="form-foot"><span class="sumline">{{ running ? 'You can leave this page.' : 'A reviewer starts processing.' }}</span><div class="actions"><button type="button" :disabled="busy" @click="load"><RefreshCw :size="16" aria-hidden="true" />Refresh</button></div></div>
     </div>
-      <details class="advanced">
-        <summary>Advanced</summary>
+      <AdvancedModal v-model="advancedOpen">
         <div class="actions">
           <button type="button" @click="load">Refresh review</button>
           <label>Earlier run
@@ -345,7 +346,7 @@ onUnmounted(() => clearInterval(timer))
         <DataPanel :show-evidence="true" :data="rows('document')" />
         <DataPanel :show-evidence="true" :data="rows('document_batch')" />
         <p v-if="!state.run">Select preserved original versions to start. No uploaded file is replaced by sample analysis.</p>
-      </details>
+      </AdvancedModal>
   </Fold>
   <Fold title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state === 'locked' ? 'Step 2 first' : steps[2]?.summary" :open="openSection === 3" @toggle="setSection(3, $event)">
       <p v-if="!file.permissions.review" class="muted">A reviewer checks the findings. Questions for you stay with the file notes.</p>

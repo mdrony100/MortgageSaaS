@@ -155,4 +155,24 @@ describe('loan files list',()=>{
     await flushPromises();
     expect(w.findAll('a.lf-row')).toHaveLength(1);
   });
+  it('opens notes and audit history from an Actions icon without using the row link',async()=>{
+    const file=mk(1);
+    vi.mocked(api).mockImplementation(async(url:string)=>{
+      if(url==='/api/files/1') return {...file,notes:[{id:3,user_id:1,visibility:'shared',body:'FICTIONAL SHARED NOTE',created_at:'2026-12-05T11:20:00Z'}],permissions:{review:true},shares:[]};
+      if(url.endsWith('/activity')||url.endsWith('/review-history')) return [];
+      return {data:[file]};
+    });
+    const w=mountList(); await flushPromises();
+    expect(w.text()).toContain('Actions');
+    const action=w.get('button.lf-action');
+    expect(action.attributes('title')).toBe('Notes & audit history');
+    expect(action.attributes('aria-label')).toBe('Notes & audit history');
+    expect(w.find('[data-tour=file-notes]').exists()).toBe(true);
+    await action.trigger('click');
+    await flushPromises();
+    expect(w.find('[role=dialog]').exists()).toBe(true);
+    expect(w.get('[role=dialog]').text()).toContain('Shared file notes and audit history');
+    expect(w.get('[role=dialog]').text()).toContain('FICTIONAL SHARED NOTE');
+    expect(w.find('a.lf-row').attributes('href')).toBe('/files/1');
+  });
 });

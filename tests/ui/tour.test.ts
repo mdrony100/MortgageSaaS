@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { STEPS, CORE_STEPS, MORE_STEPS } from '../../resources/js/tour'
 
 describe('first-login tour steps', () => {
-  it('has 6 core steps, one choice screen, then 10 extra steps, in that order', () => {
+  it('has 6 core steps, one choice screen, then 11 extra steps, in that order', () => {
     expect(CORE_STEPS).toHaveLength(6)
-    expect(MORE_STEPS).toHaveLength(10)
+    expect(MORE_STEPS).toHaveLength(11)
     expect(STEPS.filter(s => s.kind === 'choice')).toHaveLength(1)
     const order = STEPS.map(s => s.phase + ':' + s.kind)
     expect(order.slice(0, 6).every(x => x.startsWith('core:'))).toBe(true)

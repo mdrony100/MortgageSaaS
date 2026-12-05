@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref,computed,onMounted,onBeforeUnmount,watch } from 'vue';
-import {api} from '../api';import DataPanel from './DataPanel.vue';import DocumentViewer from './DocumentViewer.vue';import StatusBadge from './StatusBadge.vue';import HelpNote from './HelpNote.vue';import {UploadCloud,ShieldCheck,FileText,Eye,ArrowRight,Check,Loader2,RefreshCw,Play,Download,MessageSquare} from 'lucide-vue-next';import IssueReview from './IssueReview.vue';import GuidedSteps from './GuidedSteps.vue';import Fold from './Fold.vue';import HowItWorks from './HowItWorks.vue';import FieldTip from './FieldTip.vue';import {bankTabLabel,explainIntegrity,explainStatus,flowFor,guideFor,helpText,readingProgress,reviewIssues,smoothScroll} from '../customerLanguage';
+import {api} from '../api';import DataPanel from './DataPanel.vue';import DocumentViewer from './DocumentViewer.vue';import StatusBadge from './StatusBadge.vue';import HelpNote from './HelpNote.vue';import {UploadCloud,ShieldCheck,FileText,Eye,ArrowRight,Check,Loader2,RefreshCw,Play,Download,MessageSquare} from 'lucide-vue-next';import AdvancedModal from './AdvancedModal.vue';import ScanTable from './ScanTable.vue';import IssueReview from './IssueReview.vue';import GuidedSteps from './GuidedSteps.vue';import Fold from './Fold.vue';import HowItWorks from './HowItWorks.vue';import FieldTip from './FieldTip.vue';import {bankTabLabel,explainIntegrity,explainStatus,flowFor,guideFor,helpText,readingProgress,reviewIssues,smoothScroll} from '../customerLanguage';
 const props=defineProps<{file:any}>();const emit=defineEmits(['refresh','guide']);
 const state=ref<any>({}),error=ref(''),notice=ref(''),busy=ref(false),tab=ref('integrity'),runId=ref(''),source=ref<any>(),upload=ref<File>(),fictional=ref(false),selectedVersions=ref<number[]>([]),selectedAccounts=ref<string[]>([]),selectedTx=ref<number[]>([]),query=ref(''),filter=ref(''),category=ref('unresolved'),include=ref('policy'),reason=ref('source_verified'),notes=ref(''),ruleId=ref(''),workflow=ref('business'),months=ref(12),endMonth=ref(new Date().toISOString().slice(0,7)),ownership=ref(''),remaining=ref(''),accountA=ref(''),accountB=ref(''),condition=ref(''),explanation=ref(''),publicExplanation=ref(''),messageKind=ref('explanation'),preview=ref<any>(),ruleName=ref(''),ruleStatus=ref('draft'),ruleJson=ref(''),loanReady=ref(false),dragging=ref(false);
 const internal=computed(()=>props.file.permissions.review),root=computed(()=>'/api/files/'+props.file.id+'/bank'),runRoot=computed(()=>root.value+'/runs/'+state.value.run?.id),versions=computed(()=>props.file.documents.filter((d:any)=>d.category!=='fixture').flatMap((d:any)=>d.versions)),tx=computed(()=>state.value.transactions?.filter((t:any)=>(!filter.value||t.current_category===filter.value)&&(!query.value||(t.data.description+' '+t.posting_date+' '+t.id).toLowerCase().includes(query.value.toLowerCase())))||[]),latest=computed(()=>state.value.calculations?.at(-1)),sourceVersion=computed(()=>versions.value.find((v:any)=>v.id===source.value?.document_version_id)),reviewTabs=computed(()=>internal.value?['coverage','transactions','transfers','income','nsf','sustainability','integrity','conditions','history']:['conditions']);
 const baseGuide=computed(()=>guideFor({documents:versions.value.length,runStatus:state.value.run?.status||null,hasReport:!!state.value.reports?.length,canReview:internal.value,subject:'bank statements',failure:state.value.run?.error_code}));
 const guide=computed(()=>{let g=baseGuide.value;if(g.cta==='details'&&loanReady.value)g={...g,step:2,badge:'Ready to start',tone:'amber',title:'Start processing',body:'Uploading only stores the file. Nothing is read until you start processing.',hint:'Start processing when the loan details look right.',waiting:false,action:'Start processing',cta:'start'};const findings=state.value.findings||[];const open=findings.filter((f:any)=>!['reviewed','resolved','rejected'].includes(f.status)).length;if(g.cta==='review'&&internal.value&&open>0){const noun=open===1?'item':'items';g={...g,title:`Review ${open} flagged ${noun}`,action:`Review ${open} flagged ${noun}`,body:'Work through each flagged item. A person decides what it means. Nothing is approved or declined automatically.'}}if(g.waiting){const total=versions.value.length;const done=(state.value.statements||[]).length;g={...g,body:readingProgress(Math.min(done,total||done),total||done)}}return g});
 watch(guide,(g)=>emit('guide',g),{immediate:true});
-const openSection=ref(0),running=computed(()=>['Queued','Validating','Extracting','Reconciling','Analyzing'].includes(state.value.run?.status||''));
+const openSection=ref(0),advancedOpen=ref(false),running=computed(()=>['Queued','Validating','Extracting','Reconciling','Analyzing'].includes(state.value.run?.status||''));
 const loanSummary=computed(()=>{const o=state.value.run?.options||{};const w=o.workflow||workflow.value,m=o.months||months.value,e=o.end_month||endMonth.value;return `${w==='business'?'Business':'Personal'} · ${m} months · ending ${e}`});
 const findingSummary=computed(()=>{const findings=state.value.findings||[];if(!findings.length)return 'No flagged items yet';const done=findings.filter((f:any)=>['reviewed','resolved','rejected'].includes(f.status)).length;return `${done} of ${findings.length} reviewed`});
 const steps=computed(()=>flowFor(guide.value,{documents:versions.value.length,loanSummary:loanSummary.value,processingSummary:state.value.run&&state.value.inputs_fresh===false?'Newer documents were uploaded after this run. Old issued reports are unchanged.':(state.value.run?explainStatus(state.value.run.status).label:'Not started'),findingSummary:findingSummary.value,exportSummary:state.value.reports?.length?'Report ready':'Export when processing finishes',reviewReady:(state.value.findings||[]).length>0,unlock:internal.value?[]:[3]}));
@@ -173,11 +173,11 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
       </div>
     </div>
   </div>
-  <details class="advanced"><summary>Advanced</summary>
+  <AdvancedModal v-model="advancedOpen">
     <p class="micro">No simulated analysis in this workspace.</p>
     <template v-if="internal">
     <label>Run history<select v-model="runId" aria-label="Run history" @change="load"><option value="">Latest run</option><option v-for="r in state.runs" :key="r.id" :value="r.id">{{explainStatus(r.status).label}}</option></select></label>
-    <DataPanel :data="state.scans||[]"/>
+    <ScanTable :rows="state.scans||[]"/>
     <DataPanel :data="state.provider_usage||[]"/>
     <details><summary>Create a versioned policy (not an invented lender policy)</summary>
       <p>Draft/example rules cannot finalize income. An approved policy requires actual approval reference and configured completeness gates.</p>
@@ -190,7 +190,7 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
       </form>
     </details>
     </template>
-  </details>
+  </AdvancedModal>
 </Fold>
 <Fold title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state==='locked'?'Step 2 first':(openCount?openCount+' to review':(state.reports?.length?'Report ready':''))" :open="openSection===3" @toggle="setSection(3,$event)">
   <p v-if="!internal" class="muted">A reviewer checks the findings. Questions are below.</p>
