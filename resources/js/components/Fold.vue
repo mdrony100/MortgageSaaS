@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import { ChevronDown, Check, Lock, AlertTriangle } from 'lucide-vue-next'
 
-const props = defineProps<{ title: string; hint?: string; open?: boolean; step?: number; state?: string; icon?: any }>()
+const props = defineProps<{ title: string; hint?: string; open?: boolean; step?: number; state?: string; icon?: any; panel?: boolean }>()
 const emit = defineEmits<{ toggle: [open: boolean] }>()
 const expanded = ref(!!props.open)
 watch(() => props.open, (value) => { if (value !== undefined) expanded.value = value })
@@ -14,7 +14,14 @@ function onToggle(event: Event) {
 }
 </script>
 <template>
-<details class="fold" :data-tour="step ? 'fold-' + step : undefined" :class="[state ? 'fold-' + state : '', { 'fold-step': step, 'fold-secondary': !step && icon }]" :open="open" @toggle="onToggle">
+<section v-if="panel" class="fold-panel" :class="state ? 'fold-' + state : ''" :data-tour="step ? 'fold-' + step : undefined" :data-panel="step" v-show="open" role="region" :aria-label="title">
+  <header class="panel-head">
+    <h2>{{ title }}</h2>
+    <small v-if="hint" class="fold-chip">{{ hint }}</small>
+  </header>
+  <div class="panel-body"><slot /></div>
+</section>
+<details v-else class="fold" :data-tour="step ? 'fold-' + step : undefined" :class="[state ? 'fold-' + state : '', { 'fold-step': step, 'fold-secondary': !step && icon }]" :open="open" @toggle="onToggle">
   <summary :aria-expanded="expanded ? 'true' : 'false'">
     <span v-if="step || icon" class="fold-badge" aria-hidden="true">
       <Check v-if="state === 'done'" :size="17" :stroke-width="3" />

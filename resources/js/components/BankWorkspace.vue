@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { ref,computed,onMounted,onBeforeUnmount,watch } from 'vue';
 import {api} from '../api';import DataPanel from './DataPanel.vue';import DocumentViewer from './DocumentViewer.vue';import StatusBadge from './StatusBadge.vue';import HelpNote from './HelpNote.vue';import {UploadCloud,ShieldCheck,FileText,Eye,ArrowRight,Check,Loader2,RefreshCw,Play,Download,MessageSquare} from 'lucide-vue-next';import AdvancedModal from './AdvancedModal.vue';import ScanTable from './ScanTable.vue';import IssueReview from './IssueReview.vue';import GuidedSteps from './GuidedSteps.vue';import Fold from './Fold.vue';import HowItWorks from './HowItWorks.vue';import FieldTip from './FieldTip.vue';import {bankTabLabel,explainIntegrity,explainStatus,flowFor,guideFor,helpText,readingProgress,reviewIssues,smoothScroll} from '../customerLanguage';
-const props=defineProps<{file:any}>();const emit=defineEmits(['refresh','guide']);
+const props=defineProps<{file:any;step?:number}>();const emit=defineEmits(['refresh','guide','step']);
 const state=ref<any>({}),error=ref(''),notice=ref(''),busy=ref(false),tab=ref('integrity'),runId=ref(''),source=ref<any>(),upload=ref<File>(),fictional=ref(false),selectedVersions=ref<number[]>([]),selectedAccounts=ref<string[]>([]),selectedTx=ref<number[]>([]),query=ref(''),filter=ref(''),category=ref('unresolved'),include=ref('policy'),reason=ref('source_verified'),notes=ref(''),ruleId=ref(''),workflow=ref('business'),months=ref(12),endMonth=ref(new Date().toISOString().slice(0,7)),ownership=ref(''),remaining=ref(''),accountA=ref(''),accountB=ref(''),condition=ref(''),explanation=ref(''),publicExplanation=ref(''),messageKind=ref('explanation'),preview=ref<any>(),ruleName=ref(''),ruleStatus=ref('draft'),ruleJson=ref(''),loanReady=ref(false),dragging=ref(false);
 const internal=computed(()=>props.file.permissions.review),root=computed(()=>'/api/files/'+props.file.id+'/bank'),runRoot=computed(()=>root.value+'/runs/'+state.value.run?.id),versions=computed(()=>props.file.documents.filter((d:any)=>d.category!=='fixture').flatMap((d:any)=>d.versions)),tx=computed(()=>state.value.transactions?.filter((t:any)=>(!filter.value||t.current_category===filter.value)&&(!query.value||(t.data.description+' '+t.posting_date+' '+t.id).toLowerCase().includes(query.value.toLowerCase())))||[]),latest=computed(()=>state.value.calculations?.at(-1)),sourceVersion=computed(()=>versions.value.find((v:any)=>v.id===source.value?.document_version_id)),reviewTabs=computed(()=>internal.value?['coverage','transactions','transfers','income','nsf','sustainability','integrity','conditions','history']:['conditions']);
 const baseGuide=computed(()=>guideFor({documents:versions.value.length,runStatus:state.value.run?.status||null,hasReport:!!state.value.reports?.length,canReview:internal.value,subject:'bank statements',failure:state.value.run?.error_code}));
 const guide=computed(()=>{let g=baseGuide.value;if(g.cta==='details'&&loanReady.value)g={...g,step:2,badge:'Ready to start',tone:'amber',title:'Start processing',body:'Uploading only stores the file. Nothing is read until you start processing.',hint:'Start processing when the loan details look right.',waiting:false,action:'Start processing',cta:'start'};const findings=state.value.findings||[];const open=findings.filter((f:any)=>!['reviewed','resolved','rejected'].includes(f.status)).length;if(g.cta==='review'&&internal.value&&open>0){const noun=open===1?'item':'items';g={...g,title:`Review ${open} flagged ${noun}`,action:`Review ${open} flagged ${noun}`,body:'Work through each flagged item. A person decides what it means. Nothing is approved or declined automatically.'}}if(g.waiting){const total=versions.value.length;const done=(state.value.statements||[]).length;g={...g,body:readingProgress(Math.min(done,total||done),total||done)}}return g});
 watch(guide,(g)=>emit('guide',g),{immediate:true});
-const openSection=ref(0),advancedOpen=ref(false),running=computed(()=>['Queued','Validating','Extracting','Reconciling','Analyzing'].includes(state.value.run?.status||''));
+const openSection=ref(props.step||0),advancedOpen=ref(false),running=computed(()=>['Queued','Validating','Extracting','Reconciling','Analyzing'].includes(state.value.run?.status||''));
 const loanSummary=computed(()=>{const o=state.value.run?.options||{};const w=o.workflow||workflow.value,m=o.months||months.value,e=o.end_month||endMonth.value;return `${w==='business'?'Business':'Personal'} · ${m} months · ending ${e}`});
 const findingSummary=computed(()=>{const findings=state.value.findings||[];if(!findings.length)return 'No flagged items yet';const done=findings.filter((f:any)=>['reviewed','resolved','rejected'].includes(f.status)).length;return `${done} of ${findings.length} reviewed`});
 const steps=computed(()=>flowFor(guide.value,{documents:versions.value.length,loanSummary:loanSummary.value,processingSummary:state.value.run&&state.value.inputs_fresh===false?'Newer documents were uploaded after this run. Old issued reports are unchanged.':(state.value.run?explainStatus(state.value.run.status).label:'Not started'),findingSummary:findingSummary.value,exportSummary:state.value.reports?.length?'Report ready':'Export when processing finishes',reviewReady:(state.value.findings||[]).length>0,unlock:internal.value?[]:[3]}));
@@ -28,10 +28,9 @@ function stageNote(i:number){const st=stageState(i);if(st==='done')return 'Done'
 const readDone=computed(()=>Math.min((state.value.statements||[]).length,versions.value.length));
 const readPct=computed(()=>versions.value.length?Math.round(readDone.value/versions.value.length*100):0);
 function retry(){if(state.value.run)act(()=>api(runRoot.value+'/control/retry','POST'),'Pinned run retry requested.')}
-let autoOpened=false;const detailOpen=ref(false);
-watch(()=>state.value,()=>{if(autoOpened||!Object.keys(state.value).length)return;autoOpened=true;openSection.value=guide.value.step;const o=state.value.run?.options;if(o){if(o.workflow)workflow.value=o.workflow;if(o.months)months.value=Number(o.months);if(o.end_month)endMonth.value=o.end_month}});
+const selectedStep=computed(()=>openSection.value||guide.value.step||1);watch(selectedStep,(v)=>emit('step',v));watch(()=>props.step,(v)=>{if(v&&v!==openSection.value)openSection.value=v});let autoOpened=false;const detailOpen=ref(false);
+watch(()=>state.value,()=>{if(autoOpened||!Object.keys(state.value).length)return;autoOpened=true;if(!props.step)openSection.value=guide.value.step;const o=state.value.run?.options;if(o){if(o.workflow)workflow.value=o.workflow;if(o.months)months.value=Number(o.months);if(o.end_month)endMonth.value=o.end_month}});
 function confirmLoan(){loanReady.value=true;openSection.value=2}
-function setSection(id:number,open:boolean){openSection.value=open?id:openSection.value===id?0:openSection.value}
 function onDrop(event:DragEvent){dragging.value=false;const file=event.dataTransfer?.files?.[0];if(!file)return;upload.value=file;addDocument()}
 // Per-item feedback lives outside the polled findings list so a refresh cannot wipe it.
 const flagMsg=ref<Record<number,{ok?:string,err?:string}>>({});
@@ -64,11 +63,13 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
 <p class="alert error toast-error" v-if="error" role="alert"><span>{{error}}</span><button type="button" @click="error=''">Close</button></p>
 <p class="alert success" v-if="notice" role="status">{{notice}}</p>
 <div class="review-title"><h2 class="sr-only">Bank statement review</h2><HowItWorks /></div>
-<GuidedSteps :steps="steps" :next="guide.title" :detail="guide.body" />
 <Fold v-if="!internal" title="Qualifying income" :hint="state.final_income?.income_usd ? '$'+state.final_income.income_usd : 'No final figure yet'">
   <HelpNote :text="helpText.income"/><DataPanel :data="state.final_income||{notice:'No final income report issued.'}"/>
 </Fold>
-<Fold title="Documents & details" :step="1" :state="steps[0]?.state" :hint="steps[0]?.state==='current'?'':steps[0]?.summary" :open="openSection===1" @toggle="setSection(1,$event)">
+<div class="step-layout">
+<GuidedSteps :steps="steps" :next="guide.title" :detail="guide.body" :selected="selectedStep" @select="openSection=$event" />
+<div class="step-panels">
+<Fold panel title="Documents & details" :step="1" :state="steps[0]?.state" :hint="steps[0]?.state==='current'?'':steps[0]?.summary" :open="selectedStep===1">
   <div class="ws-grid">
   <div class="ws-card tint">
     <h3 class="ws-card-title"><UploadCloud :size="17" aria-hidden="true"/>Bank statements</h3>
@@ -135,7 +136,7 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
   </div>
   </div>
 </Fold>
-<Fold title="Process" :step="2" :state="steps[1]?.state" :hint="steps[1]?.state==='current'?'':(steps[1]?.state==='locked'?'Step 1 first':steps[1]?.summary)" :open="openSection===2" @toggle="setSection(2,$event)">
+<Fold panel title="Process" :step="2" :state="steps[1]?.state" :hint="steps[1]?.state==='current'?'':(steps[1]?.state==='locked'?'Step 1 first':steps[1]?.summary)" :open="selectedStep===2">
   <div class="ws-card tint process-card">
     <ol class="pipe" aria-label="Processing stages">
       <li v-for="(s,i) in stages" :key="s" :class="stageState(i)">
@@ -192,7 +193,7 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
     </template>
   </AdvancedModal>
 </Fold>
-<Fold title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state==='locked'?'Step 2 first':(openCount?openCount+' to review':(state.reports?.length?'Report ready':''))" :open="openSection===3" @toggle="setSection(3,$event)">
+<Fold panel title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state==='locked'?'Step 2 first':(openCount?openCount+' to review':(state.reports?.length?'Report ready':''))" :open="selectedStep===3">
   <p v-if="!internal" class="muted">A reviewer checks the findings. Questions are below.</p>
   <div class="ws-grid review-grid">
   <section v-if="internal" id="finding-checklist" data-tour="flags" class="ws-card" aria-label="Findings checklist">
@@ -262,5 +263,6 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
 </details>
   <IssueReview v-if="internal && (issues.length || versions.length)" :issues="issues" :versions="versions" :statements="state.statements || []" :transactions="state.transactions || []"/>
 </Fold>
+</div></div>
 </section>
 </template>

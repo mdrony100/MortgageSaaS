@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import { api } from '../api'
 import DataPanel from './DataPanel.vue'
 import DocumentViewer from './DocumentViewer.vue'
@@ -13,8 +13,8 @@ import HowItWorks from './HowItWorks.vue'
 import FieldTip from './FieldTip.vue'
 import { appraisalTabLabel, documentTypeLabel, documentTypeOptions, explainIntegrity, explainStatus, failureGuide, flowFor, guessDocumentType, guideFor, helpText, occupancyOptions, optionLabel, readingProgress, reviewIssues, smoothScroll, transactionOptions } from '../customerLanguage'
 
-const props = defineProps<{ file: any; module?: string }>()
-const emit = defineEmits(['refresh', 'guide'])
+const props = defineProps<{ file: any; module?: string; step?: number }>()
+const emit = defineEmits(['refresh', 'guide', 'step'])
 const state = ref<any>({})
 const tab = ref('')
 const error = ref('')
@@ -164,7 +164,7 @@ const guide = computed(() => {
   return g
 })
 watch(guide, (g) => emit('guide', g), { immediate: true })
-const openSection = ref(0)
+const openSection = ref(props.step || 0)
 const advancedOpen = ref(false)
 const running = computed(() => ['Queued', 'Validating', 'Extracting', 'Reconciling', 'Analyzing'].includes(state.value.run?.status || ''))
 const loanSummary = computed(() => `${optionLabel(occupancyOptions, context.value.loan_occupancy)} · ${optionLabel(transactionOptions, context.value.transaction)} · ${context.value.units} unit${context.value.units === 1 ? '' : 's'}`)
@@ -186,17 +186,17 @@ const issues = computed(() => props.file.permissions?.review ? reviewIssues(stat
 const doneCount = computed(() => (state.value.findings || []).filter((f: any) => isClosed(f)).length)
 function confirmLoan() { loanReady.value = true; openSection.value = 2 }
 function sevClass(f: any) { if (isClosed(f)) return 'ok'; const v = String(f.data?.severity || f.severity || '').toLowerCase(); if (['high', 'critical', 'severe'].includes(v)) return 'high'; if (['low', 'info', 'informational', 'minor'].includes(v)) return 'low'; return 'medium' }
+const selectedStep = computed(() => openSection.value || guide.value.step || 1)
+watch(selectedStep, (v) => emit('step', v))
+watch(() => props.step, (v) => { if (v && v !== openSection.value) openSection.value = v })
 let autoOpened = false
-watch(() => state.value, () => { if (autoOpened || !Object.keys(state.value).length) return; autoOpened = true; openSection.value = guide.value.step })
-function setSection(id: number, open: boolean) {
-  openSection.value = open ? id : openSection.value === id ? 0 : openSection.value
-}
+watch(() => state.value, () => { if (autoOpened || !Object.keys(state.value).length) return; autoOpened = true; if (!props.step) openSection.value = guide.value.step })
 function onGuideAction() {
   const cta = guide.value.cta
   if (cta === 'retry' && state.value.run) command('control', { operation: 'retry' })
   if (cta === 'start') start()
   openSection.value = cta === 'upload' || cta === 'details' || cta === 'replace' ? 1 : cta === 'review' || cta === 'export' ? 3 : 2
-  if (cta === 'review' || cta === 'export') document.getElementById('finding-checklist')?.scrollIntoView({ behavior: smoothScroll(), block: 'start' })
+  if (cta === 'review' || cta === 'export') nextTick(() => document.getElementById('finding-checklist')?.scrollIntoView({ behavior: smoothScroll(), block: 'start' }))
 }
 let timer: any
 onMounted(async () => { await load(); timer = setInterval(load, 4000) })
@@ -209,8 +209,10 @@ onUnmounted(() => clearInterval(timer))
   <p v-if="error" role="alert" class="alert error toast-error"><span>{{ error }}</span><button type="button" @click="error = ''">Close</button></p>
   <p v-if="state.audience === 'restricted'">{{ state.notice }}</p>
   <template v-else>
-  <GuidedSteps :steps="steps" :next="guide.title" :detail="guide.body" />
-  <Fold title="Documents & details" :step="1" :state="steps[0]?.state" :hint="steps[0]?.state === 'current' ? '' : steps[0]?.summary" :open="openSection === 1" @toggle="setSection(1, $event)">
+  <div class="step-layout">
+  <GuidedSteps :steps="steps" :next="guide.title" :detail="guide.body" :selected="selectedStep" @select="openSection = $event" />
+  <div class="step-panels">
+  <Fold panel title="Documents & details" :step="1" :state="steps[0]?.state" :hint="steps[0]?.state === 'current' ? '' : steps[0]?.summary" :open="selectedStep === 1">
     <div class="ws-grid">
     <div class="ws-card tint">
       <h3 class="ws-card-title"><UploadCloud :size="17" aria-hidden="true" />Documents</h3>
@@ -307,7 +309,7 @@ onUnmounted(() => clearInterval(timer))
     </div>
     </div>
   </Fold>
-  <Fold title="Process" :step="2" :state="steps[1]?.state" :hint="steps[1]?.state === 'current' ? '' : (steps[1]?.state === 'locked' ? 'Step 1 first' : steps[1]?.summary)" :open="openSection === 2" @toggle="setSection(2, $event)">
+  <Fold panel title="Process" :step="2" :state="steps[1]?.state" :hint="steps[1]?.state === 'current' ? '' : (steps[1]?.state === 'locked' ? 'Step 1 first' : steps[1]?.summary)" :open="selectedStep === 2">
     <div class="ws-card tint process-card">
       <div v-if="guide.tone === 'red'" class="alert error run-failed" role="alert"><strong>{{ guide.title }}</strong> {{ guide.body }} <a v-if="guide.support" href="/support/new">Contact support</a></div>
       <div v-if="running" class="run-progress">
@@ -348,7 +350,7 @@ onUnmounted(() => clearInterval(timer))
         <p v-if="!state.run">Select preserved original versions to start. No uploaded file is replaced by sample analysis.</p>
       </AdvancedModal>
   </Fold>
-  <Fold title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state === 'locked' ? 'Step 2 first' : steps[2]?.summary" :open="openSection === 3" @toggle="setSection(3, $event)">
+  <Fold panel title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state === 'locked' ? 'Step 2 first' : steps[2]?.summary" :open="selectedStep === 3">
       <p v-if="!file.permissions.review" class="muted">A reviewer checks the findings. Questions for you stay with the file notes.</p>
       <section v-if="file.permissions.review" id="finding-checklist" data-tour="flags" aria-label="Findings checklist">
         <div class="section-heading">
@@ -527,6 +529,7 @@ onUnmounted(() => clearInterval(timer))
       </article>
       </template>
   </Fold>
+  </div></div>
   </template>
 </section>
 </template>
