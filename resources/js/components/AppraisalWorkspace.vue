@@ -4,7 +4,7 @@ import { api } from '../api'
 import DataPanel from './DataPanel.vue'
 import DocumentViewer from './DocumentViewer.vue'
 import HelpNote from './HelpNote.vue'
-import NextStep from './NextStep.vue'
+import { UploadCloud, ShieldCheck, FileText, ArrowRight, RefreshCw, Play, Loader2 } from 'lucide-vue-next'
 import IssueReview from './IssueReview.vue'
 import GuidedSteps from './GuidedSteps.vue'
 import Fold from './Fold.vue'
@@ -124,7 +124,7 @@ async function saveFindingNote(f: any) {
   f.addingNote = false
 }
 
-watch(() => props.file.id, () => { runId.value = ''; selected.value = []; classifications.value = {}; state.value = {}; source.value = null; input.value = freshInput(); loanReady.value = false; contextHydrated.value = false; openSection.value = 0; tab.value = ''; load() })
+watch(() => props.file.id, () => { runId.value = ''; selected.value = []; classifications.value = {}; state.value = {}; source.value = null; input.value = freshInput(); loanReady.value = false; contextHydrated.value = false; openSection.value = 0; autoOpened = false; tab.value = ''; load() })
 watch(runId, () => { source.value = null; input.value = freshInput() })
 watch(versions, (list) => {
   const next = { ...classifications.value }
@@ -173,7 +173,10 @@ const steps = computed(() => flowFor(guide.value, {
 }))
 const issues = computed(() => props.file.permissions?.review ? reviewIssues(state.value.findings || []) : [])
 const doneCount = computed(() => (state.value.findings || []).filter((f: any) => isClosed(f)).length)
-function confirmLoan() { loanReady.value = true }
+function confirmLoan() { loanReady.value = true; openSection.value = 2 }
+function sevClass(f: any) { if (isClosed(f)) return 'ok'; const v = String(f.data?.severity || f.severity || '').toLowerCase(); if (['high', 'critical', 'severe'].includes(v)) return 'high'; if (['low', 'info', 'informational', 'minor'].includes(v)) return 'low'; return 'medium' }
+let autoOpened = false
+watch(() => state.value, () => { if (autoOpened || !Object.keys(state.value).length) return; autoOpened = true; openSection.value = guide.value.step })
 function setSection(id: number, open: boolean) {
   openSection.value = open ? id : openSection.value === id ? 0 : openSection.value
 }
@@ -190,22 +193,25 @@ onUnmounted(() => clearInterval(timer))
 </script>
 <template>
 <section class="card guided-review" role="tabpanel">
-  <div class="review-title"><h2>{{ module === 'dscr' ? 'Rental income review' : 'Appraisal / Rental Income Review' }}</h2><HowItWorks /></div>
+  <div class="review-title"><h2 class="sr-only">{{ module === 'dscr' ? 'Rental income review' : 'Appraisal / Rental Income Review' }}</h2><HowItWorks /></div>
   <p v-if="busy" role="status">Saving…</p>
   <p v-if="error" role="alert" class="alert error">{{ error }}</p>
   <p v-if="state.audience === 'restricted'">{{ state.notice }}</p>
   <template v-else>
-  <GuidedSteps :steps="steps" />
-  <NextStep :guide="guide" @act="onGuideAction" />
-  <p class="compliance">A person makes the decision. The tool only flags potential issues. This is not lending advice.</p>
-  <Fold title="Documents & details" :hint="steps[0]?.summary" :open="openSection === 1" @toggle="setSection(1, $event)">
+  <GuidedSteps :steps="steps" :next="guide.title" :detail="guide.body" />
+  <Fold title="Documents & details" :step="1" :state="steps[0]?.state" :hint="steps[0]?.state === 'current' ? '' : steps[0]?.summary" :open="openSection === 1" @toggle="setSection(1, $event)">
+    <div class="ws-grid">
+    <div class="ws-card tint">
+      <h3 class="ws-card-title"><UploadCloud :size="17" aria-hidden="true" />Documents</h3>
       <form class="upload-form" @submit.prevent="addUpload">
         <label class="dropzone" :class="{ 'is-over': dragging }" @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false" @drop.prevent="onDrop">
-          <strong>Drop a PDF, PNG, or JPG here</strong>
-          <span>or browse. Up to 20 MB. The file is only stored until you start processing.</span>
-          <input type="file" accept=".pdf,.png,.jpg,.jpeg" required @change="upload = ($event.target as HTMLInputElement).files?.[0]" />
+          <span class="drop-icon" aria-hidden="true"><UploadCloud :size="26" /></span>
+          <span class="drop-copy"><strong>Upload documents</strong><span>{{ upload ? upload.name : 'Drop PDF, JPG or PNG · up to 20 MB' }}</span></span>
+          <span class="drop-browse" aria-hidden="true">Browse files</span>
+          <input class="drop-input" type="file" accept=".pdf,.png,.jpg,.jpeg" required @change="upload = ($event.target as HTMLInputElement).files?.[0]" />
         </label>
-        <button class="primary" :disabled="busy">Upload documents</button>
+        <button v-if="upload" class="primary upload-submit" :disabled="busy">Upload {{ upload.name }}</button>
+        <p class="safe-line"><ShieldCheck :size="15" aria-hidden="true" />Virus-scanned on upload<FieldTip text="If a file says not virus-scanned, no malware check ran. It is stored, and it is not certified clean. Nothing is read until you start processing." label="About virus scanning" /></p>
         <details class="advanced">
           <summary>Advanced</summary>
           <label>Save as a new version of
@@ -220,12 +226,13 @@ onUnmounted(() => clearInterval(timer))
         </details>
       </form>
       <ul v-if="versions.length" class="doc-rows">
-        <li v-for="v in versions" :key="v.id" class="doc-row">
+        <li v-for="v in versions" :key="v.id" class="doc-row doc-row-typed">
+          <span class="doc-icon" aria-hidden="true"><FileText :size="17" /></span>
           <div class="doc-row-name">
             <strong>{{ v.original_name }}</strong>
-            <span class="badge">{{ documentTypeLabel(classifications[v.id], v.original_name) }}</span>
-            <span class="badge" :class="explainIntegrity(v.scan_status).tone">{{ explainIntegrity(v.scan_status).label }}</span>
+            <small>{{ documentTypeLabel(classifications[v.id], v.original_name) }}</small>
           </div>
+          <span class="badge" :class="explainIntegrity(v.scan_status).tone">{{ explainIntegrity(v.scan_status).label }}</span>
           <label>Document type
             <FieldTip text="What kind of document this is. We guess from the file name. Change it if the guess is wrong." />
             <select v-model="classifications[v.id]" :aria-label="'Document type for ' + v.original_name">
@@ -235,36 +242,35 @@ onUnmounted(() => clearInterval(timer))
           <label class="check"><input type="checkbox" :value="v.id" v-model="selected" /> Include in processing</label>
         </li>
       </ul>
-      <p v-else class="muted">No documents yet. Add the appraisal, rent schedule, and leases.</p>
+      <p v-else class="muted empty-line">No documents yet.<FieldTip text="Add the appraisal, rent schedule, and leases." /></p>
+    </div>
+    <div class="ws-card loan-form">
+      <h3 class="ws-card-title">Property and loan</h3>
       <p v-if="!file.permissions.review" class="muted">A reviewer enters occupancy, the transaction, and the unit count.</p>
-      <div v-else class="loan-form">
+      <template v-else>
         <fieldset>
-          <legend>Property and loan</legend>
+          <legend class="sr-only">Property and loan</legend>
           <label>Loan occupancy
             <FieldTip text="How the borrower will use the property. This is separate from the appraisal form." />
             <select v-model="context.loan_occupancy" aria-label="Loan occupancy">
               <option v-for="opt in occupancyOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
             </select>
           </label>
-          <p class="field-help">Choose Investment for a rental. Use Not set yet if you do not know.</p>
           <label>Transaction
             <FieldTip text="Purchase or a refinance. This is stored with the review. It does not approve the loan." />
             <select v-model="context.transaction" aria-label="Transaction">
               <option v-for="opt in transactionOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
             </select>
           </label>
-          <p class="field-help">Purchase, rate-and-term refinance, or cash-out refinance.</p>
           <label>Units
             <FieldTip text="How many units are on this property, from 1 to 4." />
             <input v-model.number="context.units" type="number" min="1" max="4" aria-label="Units" />
           </label>
-          <p class="field-help">One to four units.</p>
           <label>Program or investor
             <FieldTip text="Optional. The investor or program name your team uses. It is not chosen by the tool." />
             <input v-model="context.program" aria-label="Program or investor" placeholder="Optional" />
           </label>
         </fieldset>
-        <button type="button" @click="confirmLoan">Continue to processing</button>
         <details class="advanced">
           <summary>Advanced</summary>
           <label>Revision of an earlier review
@@ -282,13 +288,38 @@ onUnmounted(() => clearInterval(timer))
             </select>
           </label>
         </details>
-      </div>
+        <div class="form-foot">
+          <span class="sumline">{{ selected.length }} file{{ selected.length === 1 ? '' : 's' }} selected</span>
+          <button type="button" class="primary lg" :disabled="!versions.length" @click="confirmLoan">Continue<ArrowRight :size="17" aria-hidden="true" /></button>
+        </div>
+      </template>
+    </div>
+    </div>
   </Fold>
-  <Fold title="Process" :hint="steps[1]?.summary" :open="openSection === 2" @toggle="setSection(2, $event)">
-      <p v-if="guide.waiting || state.run" class="progress-plain">{{ guide.waiting ? guide.body : explainStatus(state.run.status).label }}</p>
-      <p v-else class="muted">{{ selected.length }} documents ready. Nothing is read until you start processing.</p>
-      <button v-if="running" type="button" class="quiet" @click="command('control', { operation: 'cancel' })">Cancel</button>
-      <form v-if="file.permissions.review" class="form-stack start-processing" @submit.prevent="start"></form>
+  <Fold title="Process" :step="2" :state="steps[1]?.state" :hint="steps[1]?.state === 'current' ? '' : (steps[1]?.state === 'locked' ? 'Step 1 first' : steps[1]?.summary)" :open="openSection === 2" @toggle="setSection(2, $event)">
+    <div class="ws-card tint process-card">
+      <div v-if="guide.tone === 'red'" class="alert error run-failed" role="alert"><strong>{{ guide.title }}</strong> {{ guide.body }} <a v-if="guide.support" href="/support/new">Contact support</a></div>
+      <div v-if="running" class="run-progress">
+        <h3 class="ws-card-title"><Loader2 :size="17" class="spin" aria-hidden="true" />{{ explainStatus(state.run.status).label }}</h3>
+        <p class="muted">{{ guide.body }}</p>
+        <div class="bar indeterminate" role="progressbar" aria-label="Analysis in progress"><i></i></div>
+      </div>
+      <div v-else-if="file.permissions.review" class="stats">
+        <div class="stat-box"><small>Files</small><b>{{ selected.length }}</b></div>
+        <div class="stat-box"><small>Status</small><b>{{ state.run ? explainStatus(state.run.status).label : 'Not started' }}</b></div>
+      </div>
+      <p v-else-if="state.run" class="run-status">{{ explainStatus(state.run.status).label }}</p>
+      <form v-if="file.permissions.review" class="form-stack start-processing form-foot" @submit.prevent="start">
+        <span class="sumline">{{ running ? 'You can leave this page.' : (state.run ? explainStatus(state.run.status).label : 'Nothing is read until you start.') }}</span>
+        <div class="actions">
+          <button type="button" :disabled="busy" @click="load"><RefreshCw :size="16" aria-hidden="true" />Refresh</button>
+          <button v-if="running" type="button" class="quiet" @click="command('control', { operation: 'cancel' })">Cancel</button>
+          <button v-if="guide.cta === 'retry' && state.run" type="button" class="primary lg" :disabled="busy" @click="command('control', { operation: 'retry' })">Try again</button>
+          <button v-if="!running" :class="guide.cta === 'retry' ? '' : 'primary lg'" :disabled="busy || !selected.length || (!loanReady && !state.run)" :title="!loanReady && !state.run ? 'Finish step 1 first' : ''"><Play :size="16" aria-hidden="true" />{{ state.run ? 'Run again' : 'Start processing' }}</button>
+        </div>
+      </form>
+      <div v-else class="form-foot"><span class="sumline">{{ running ? 'You can leave this page.' : 'A reviewer starts processing.' }}</span><div class="actions"><button type="button" :disabled="busy" @click="load"><RefreshCw :size="16" aria-hidden="true" />Refresh</button></div></div>
+    </div>
       <details class="advanced">
         <summary>Advanced</summary>
         <div class="actions">
@@ -307,7 +338,7 @@ onUnmounted(() => clearInterval(timer))
         <p v-if="!state.run">Select preserved original versions to start. No uploaded file is replaced by sample analysis.</p>
       </details>
   </Fold>
-  <Fold title="Review & export" :hint="steps[2]?.summary" :open="openSection === 3" @toggle="setSection(3, $event)">
+  <Fold title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state === 'locked' ? 'Step 2 first' : steps[2]?.summary" :open="openSection === 3" @toggle="setSection(3, $event)">
       <p v-if="!file.permissions.review" class="muted">A reviewer checks the findings. Questions for you stay with the file notes.</p>
       <section v-if="file.permissions.review" id="finding-checklist" aria-label="Findings checklist">
         <div class="section-heading">
@@ -315,7 +346,7 @@ onUnmounted(() => clearInterval(timer))
           <span class="badge tally">{{ doneCount }} of {{ (state.findings || []).length }} reviewed</span>
         </div>
         <p v-if="!(state.findings || []).length" class="muted">Nothing was flagged. Check the detail sections if you need them, then export the report.</p>
-        <article v-for="f in state.findings" :key="f.id" class="check-item" :class="{ done: isClosed(f) }">
+        <article v-for="f in state.findings" :key="f.id" class="check-item flag-card" :class="[{ done: isClosed(f) }, 'sev-' + sevClass(f)]">
           <header>
             <strong>{{ findingTitle(f) }}</strong>
             <span class="badge" :class="isClosed(f) ? 'teal' : 'amber'">{{ isClosed(f) ? explainStatus(f.status).label.replace(/^./, (c: string) => c.toUpperCase()) : 'Needs a decision' }}</span>
