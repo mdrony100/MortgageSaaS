@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { STEPS, CORE_STEPS, MORE_STEPS } from '../../resources/js/tour'
 
 describe('first-login tour steps', () => {
-  it('has 6 core steps, one choice screen, then 12 extra steps, in that order', () => {
+  it('has 6 core steps, one choice screen, then 13 extra steps, in that order', () => {
     expect(CORE_STEPS).toHaveLength(6)
-    expect(MORE_STEPS).toHaveLength(12)
+    expect(MORE_STEPS).toHaveLength(13)
     expect(STEPS.filter(s => s.kind === 'choice')).toHaveLength(1)
     const order = STEPS.map(s => s.phase + ':' + s.kind)
     expect(order.slice(0, 6).every(x => x.startsWith('core:'))).toBe(true)
@@ -34,7 +34,7 @@ describe('first-login tour steps', () => {
   })
 })
 
-  it('covers the new loan file UI: step menu, Share, notes icon, and Advanced', () => {
+  it('covers the new loan file UI: step menu, Share, notes icon, Advanced, and the file assistant', () => {
     const byId = Object.fromEntries(STEPS.map(s => [s.id, s]))
     expect(byId['more-steps'].targets).toEqual(['[data-tour="steps"]'])
     expect(byId['more-steps'].title).toBe('The step menu')
@@ -42,5 +42,7 @@ describe('first-login tour steps', () => {
     expect(byId['more-notes'].targets).toEqual(['[data-tour="file-notes"]'])
     expect(byId['more-advanced'].targets).toEqual(['[data-tour="advanced"]'])
     expect(byId['more-advanced'].openDetails).toEqual(['[data-tour="fold-2"]'])
+    expect(byId['more-assistant'].targets).toEqual(['[data-tour="file-assistant"]'])
+    expect(byId['more-assistant'].screen).toBe('file')
     expect(STEPS.some(s => (s.targets || []).includes('[data-tour="notes"]'))).toBe(false)
   })

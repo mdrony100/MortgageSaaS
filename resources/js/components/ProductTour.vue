@@ -148,7 +148,7 @@ async function settle(s: TourStep, my: number) {
   if (!els.length) return
   // 4. bring them into view, leaving room for the card
   const first = els[0]
-  const fixed = getComputedStyle(first).position === 'fixed' || !!first.closest('.app-shell > aside, .tour-fab')
+  const fixed = getComputedStyle(first).position === 'fixed' || !!first.closest('.app-shell > aside, .tour-fab, .fa-fab, .file-assistant')
   if (!fixed) {
     // Plain scrolling by the measured gap (scrollIntoView misjudges sticky columns). "instant" so a page
     // that smooth-scrolls by default does not cut one scroll short with the next.

@@ -3,8 +3,7 @@
 // A step highlights real elements marked with data-tour="…". If none are on the page,
 // the card is shown in the middle of the screen instead.
 //
-// Later: add an "AI file assistant" step in the more phase (button above the tour icon).
-// That design is separate, so do not add the step yet.
+// The "Ask about this file" step (more-assistant) highlights the sparkle button on the loan file page.
 
 export type TourScreen = 'dashboard' | 'files' | 'file'
 
@@ -70,6 +69,8 @@ export const STEPS: TourStep[] = [
     title: 'Review a flagged item', body: 'Open the source page, then Accept or Dismiss. A person makes the decision.' },
   { id: 'more-export', kind: 'spot', phase: 'more', screen: 'file', targets: [t('export')], fallback: [t('fold-3')], openDetails: [t('fold-3')],
     title: 'Export the report', body: 'Download PDF, Excel, or CSV when a report is ready. This is not a loan approval.' },
+  { id: 'more-assistant', kind: 'spot', phase: 'more', screen: 'file', targets: [t('file-assistant')], hint: 'Next: Team and plan',
+    title: 'Ask about this file', body: 'Tap the sparkle to ask questions about this loan file. Answers come only from this file, with sources.' },
   { id: 'more-team', kind: 'spot', phase: 'more', screen: 'dashboard',
     targets: [t('nav-guidelines'), t('nav-team'), t('nav-my-account'), t('nav-plan'), t('nav-support-tickets')], menu: true,
     title: 'Team, Plan, and Support', body: 'Invite colleagues, check page credits, read Guidelines, or open a support ticket.' },
