@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Appraisal\Extractor;
 use App\Appraisal\VisionExtractor;
+use App\Assistant\AssistantModel;
+use App\Assistant\OpenAIAssistant;
 use App\Bank\Providers\HybridExtractor;
 use App\Bank\Providers\IntegrityProvider;
 use App\Bank\Providers\NativeExtractor;
@@ -65,6 +67,7 @@ class AppServiceProvider extends ServiceProvider
         foreach (['DocumentExtraction', 'OpenAIAnalysis', 'FraudDetection', 'PlaidImport', 'DocumentClassification', 'MalwareScanner'] as $contract) {
             $this->app->bind('App\\Contracts\\'.$contract, DisabledProvider::class);
         }
+        $this->app->bind(AssistantModel::class, OpenAIAssistant::class);
         $this->app->bind(StatementExtractor::class, fn () => match (config('bank.extractor')) {
             'openai' => new OpenAIExtractor,'native' => new NativeExtractor,default => new HybridExtractor
         });
@@ -115,6 +118,17 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('owner-actions', fn (Request $r) => Limit::perMinute(30)->by('owner-act:'.($r->user()?->id ?: $r->ip())));
         RateLimiter::for('impersonation', fn (Request $r) => Limit::perMinute(10)->by('imp:'.($r->user()?->id ?: $r->ip())));
         RateLimiter::for('uploads', fn (Request $r) => Limit::perMinute(10)->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('file-assistant', function (Request $r) {
+            $user = $r->user()?->id ?: $r->ip();
+            $file = $r->route('file');
+            $org = is_object($file) ? $file->organization_id : (LoanFile::find($file)?->organization_id ?: 0);
+
+            return [
+                Limit::perHour(config('assistant.per_user_hour', 20))->by('assist-u:'.$user),
+                Limit::perDay(config('assistant.per_org_day', 100))->by('assist-o:'.$org),
+            ];
+        });
+
         $resetUrl = fn ($user, $token) => rtrim((string) config('app.url'), '/').'/reset-password?token='.$token.'&email='.urlencode($user->getEmailForPasswordReset());
         ResetPassword::createUrlUsing($resetUrl);
         ResetPassword::toMailUsing(function ($notifiable, $token) use ($resetUrl) {

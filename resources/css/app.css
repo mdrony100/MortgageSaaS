@@ -1000,3 +1000,60 @@ button.quiet{background:#fff}
  .file-page .panel-head{padding:12px 14px}
  .file-page .panel-body{padding:14px}
 }
+
+/* File assistant — floating panel above the tour button (loan file page only) */
+.file-assistant .fa-fab{position:fixed;right:20px;bottom:84px;width:52px;height:52px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,#0d93b1,#086a85);box-shadow:0 10px 24px -8px rgba(8,106,133,.8),0 0 0 3px #fff;cursor:pointer;z-index:9000}
+.file-assistant .fa-fab:hover,.file-assistant .fa-fab:focus-visible{transform:scale(1.05)}
+.file-assistant .fa-fab:focus-visible{outline:3px solid #7fd0e4;outline-offset:3px}
+.file-assistant .fa-fab.active{box-shadow:0 10px 24px -8px rgba(8,106,133,.8),0 0 0 3px #fff,0 0 0 6px rgba(13,147,177,.28)}
+.file-assistant .fa-fab-tip{position:absolute;right:62px;top:50%;transform:translateY(-50%);background:#102840;color:#fff;font-size:13px;font-weight:600;line-height:1;padding:8px 11px;border-radius:8px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .15s}
+.file-assistant .fa-fab:hover .fa-fab-tip,.file-assistant .fa-fab:focus-visible .fa-fab-tip{opacity:1}
+.file-assistant.open .fa-fab-tip{display:none}
+.fa-panel{position:fixed;right:20px;bottom:148px;width:400px;height:min(668px,calc(100vh - 168px));max-width:calc(100vw - 40px);background:#fff;border:1px solid #e3e9f1;border-radius:18px;box-shadow:0 24px 48px -16px rgba(16,40,64,.38),0 2px 8px rgba(16,40,64,.08);z-index:9000;display:flex;flex-direction:column;overflow:hidden;color:#14263d;animation:fa-in .16s ease-out}
+.file-assistant.expanded .fa-panel{right:88px;top:16px;bottom:16px;width:min(800px,calc(100vw - 108px));height:auto;max-width:none}
+@keyframes fa-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.fa-head{display:flex;align-items:flex-start;gap:10px;padding:14px 12px 12px 14px;border-bottom:1px solid #e3e9f1;flex:none}
+.fa-mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#0d93b1,#086a85);color:#fff;display:grid;place-items:center;flex:none;margin-top:1px}
+.fa-copy{flex:1;min-width:0}
+.fa-copy h2{font-size:15.5px;font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:0}
+.fa-name{display:block;font-size:12.5px;font-weight:550;color:#3d506a;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fa-scope{display:inline-flex;align-items:center;gap:5px;margin-top:6px;font-size:11.5px;font-weight:620;color:#0d5c45;background:#e4f6ee;padding:3px 8px;border-radius:99px}
+.fa-tools{display:flex;align-items:center;gap:2px;flex:none}
+.fa-icon{width:32px;height:32px;min-height:32px;border:0;background:transparent;color:#3d506a;border-radius:8px;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:none}
+.fa-icon:hover{background:#eef3f8;color:#14263d}
+.fa-icon:disabled{opacity:.5;cursor:default}
+.fa-messages{flex:1;min-height:0;overflow-y:auto;padding:14px 14px 8px;display:flex;flex-direction:column;gap:10px;background:#f7f9fc}
+.fa-msg{display:flex;gap:8px;align-items:flex-start;max-width:100%}
+.fa-msg.user{flex-direction:row-reverse}
+.fa-av{width:24px;height:24px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;font-weight:700;margin-top:2px}
+.fa-msg.bot .fa-av{background:linear-gradient(135deg,#0d93b1,#086a85);color:#fff}
+.fa-msg.user .fa-av{background:#dff4f1;color:#0b6b5f}
+.fa-bubble{max-width:calc(100% - 40px);border-radius:14px;padding:8px 11px;font-size:13px;line-height:1.45;font-weight:450;overflow-wrap:anywhere;white-space:normal}
+.file-assistant.expanded .fa-bubble{font-size:14px;max-width:min(640px,calc(100% - 40px))}
+.fa-msg.bot .fa-bubble{background:#fff;border:1px solid #e3e9f1;border-top-left-radius:6px}
+.fa-msg.user .fa-bubble{background:linear-gradient(180deg,#14a0c0,#0b86a3);color:#fff;border-top-right-radius:6px;font-weight:550;white-space:pre-wrap}
+.fa-bubble p{margin:0}.fa-bubble p+p,.fa-bubble p+ul,.fa-bubble ul+p{margin-top:7px}
+.fa-bubble ul{margin:5px 0 0;padding:0 0 0 17px}.fa-bubble li{margin:3px 0}
+.fa-cites{display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.fa-cite{display:flex;align-items:flex-start;gap:5px;font-size:11px;line-height:1.35;font-weight:550;color:#3d506a;background:#f0f4f9;border-radius:7px;padding:5px 7px}
+.fa-cite svg{color:#0b86a3;margin-top:1px;flex:none}
+.fa-thinking{display:inline-flex;align-items:center;gap:7px;color:#556579}
+.fa-spin{animation:fa-spin 1s linear infinite}@keyframes fa-spin{to{transform:rotate(360deg)}}
+.fa-error{margin:0;padding:8px 14px;font-size:12.5px;font-weight:550;color:#9a3412;background:#fff1ea;border-top:1px solid #fde0d2}
+.fa-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 10px;background:#f7f9fc;flex:none}
+.fa-chip{display:inline-flex;align-items:center;font:inherit;font-size:12.5px;font-weight:600;color:#1a334d;background:#fff;border:1px solid #d3dce8;padding:6px 10px;border-radius:99px;line-height:1.2;white-space:nowrap;min-height:0;cursor:pointer;box-shadow:none}
+.fa-chip:hover{border-color:#0b86a3;color:#086a85}
+.fa-composer{flex:none;display:flex;align-items:flex-end;gap:8px;padding:10px 12px 12px;border-top:1px solid #e3e9f1;background:#fff;margin:0}
+.fa-composer textarea{flex:1;min-width:0;resize:none;border:1.5px solid #cfd9e6;border-radius:12px;padding:9px 12px;font:inherit;font-size:13.5px;line-height:1.35;min-height:40px;max-height:120px;background:#fff;color:#14263d}
+.fa-composer textarea:focus{outline:none;border-color:#0b86a3;box-shadow:0 0 0 3px rgba(11,134,163,.15)}
+.fa-send{width:40px;height:40px;min-height:40px;border-radius:11px;border:0;background:linear-gradient(180deg,#14a0c0,#0b86a3);color:#fff;display:grid;place-items:center;padding:0;flex:none;cursor:pointer;box-shadow:0 6px 14px -6px rgba(11,134,163,.55)}
+.fa-send:disabled{opacity:.5;cursor:default}
+@media(max-width:640px){
+  .file-assistant .fa-fab{right:14px;bottom:72px;width:48px;height:48px}
+  .file-assistant .fa-fab-tip{display:none}
+  .file-assistant.open .fa-fab{display:none}
+  .fa-panel,.file-assistant.expanded .fa-panel{left:10px;right:10px;top:10px;bottom:10px;width:auto;height:auto;max-width:none;border-radius:16px;z-index:9002}
+  .fa-size{display:none!important}
+  .file-assistant.expanded .fa-bubble{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.fa-panel,.fa-spin{animation:none}.file-assistant .fa-fab:hover{transform:none}}
