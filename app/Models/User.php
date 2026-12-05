@@ -24,7 +24,7 @@ class User extends Authenticatable implements MustVerifyEmail
 
     protected function casts(): array
     {
-        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'platform_admin' => 'boolean', 'two_factor_confirmed_at' => 'datetime', 'disabled_at' => 'datetime', 'last_login_at' => 'datetime'];
+        return ['email_verified_at' => 'datetime', 'password' => 'hashed', 'platform_admin' => 'boolean', 'two_factor_confirmed_at' => 'datetime', 'disabled_at' => 'datetime', 'last_login_at' => 'datetime', 'tour_dismissed_at' => 'datetime', 'tour_completed_at' => 'datetime'];
     }
 
     public function isDisabled(): bool

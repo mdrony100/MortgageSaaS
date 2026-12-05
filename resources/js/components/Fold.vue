@@ -14,7 +14,7 @@ function onToggle(event: Event) {
 }
 </script>
 <template>
-<details class="fold" :class="[state ? 'fold-' + state : '', { 'fold-step': step, 'fold-secondary': !step && icon }]" :open="open" @toggle="onToggle">
+<details class="fold" :data-tour="step ? 'fold-' + step : undefined" :class="[state ? 'fold-' + state : '', { 'fold-step': step, 'fold-secondary': !step && icon }]" :open="open" @toggle="onToggle">
   <summary :aria-expanded="expanded ? 'true' : 'false'">
     <span v-if="step || icon" class="fold-badge" aria-hidden="true">
       <Check v-if="state === 'done'" :size="17" :stroke-width="3" />
