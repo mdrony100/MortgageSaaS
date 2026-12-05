@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref,computed,onMounted,onBeforeUnmount,watch } from 'vue';
-import {api} from '../api';import DataPanel from './DataPanel.vue';import DocumentViewer from './DocumentViewer.vue';import StatusBadge from './StatusBadge.vue';import HelpNote from './HelpNote.vue';import NextStep from './NextStep.vue';import IssueReview from './IssueReview.vue';import GuidedSteps from './GuidedSteps.vue';import Fold from './Fold.vue';import HowItWorks from './HowItWorks.vue';import FieldTip from './FieldTip.vue';import {bankTabLabel,explainIntegrity,explainStatus,flowFor,guideFor,helpText,readingProgress,reviewIssues,smoothScroll} from '../customerLanguage';
+import {api} from '../api';import DataPanel from './DataPanel.vue';import DocumentViewer from './DocumentViewer.vue';import StatusBadge from './StatusBadge.vue';import HelpNote from './HelpNote.vue';import {UploadCloud,ShieldCheck,FileText,Eye,ArrowRight,Check,Loader2,RefreshCw,Play,Download,MessageSquare} from 'lucide-vue-next';import IssueReview from './IssueReview.vue';import GuidedSteps from './GuidedSteps.vue';import Fold from './Fold.vue';import HowItWorks from './HowItWorks.vue';import FieldTip from './FieldTip.vue';import {bankTabLabel,explainIntegrity,explainStatus,flowFor,guideFor,helpText,readingProgress,reviewIssues,smoothScroll} from '../customerLanguage';
 const props=defineProps<{file:any}>();const emit=defineEmits(['refresh','guide']);
 const state=ref<any>({}),error=ref(''),notice=ref(''),busy=ref(false),tab=ref('integrity'),runId=ref(''),source=ref<any>(),upload=ref<File>(),fictional=ref(false),selectedVersions=ref<number[]>([]),selectedAccounts=ref<string[]>([]),selectedTx=ref<number[]>([]),query=ref(''),filter=ref(''),category=ref('unresolved'),include=ref('policy'),reason=ref('source_verified'),notes=ref(''),ruleId=ref(''),workflow=ref('business'),months=ref(12),endMonth=ref(new Date().toISOString().slice(0,7)),ownership=ref(''),remaining=ref(''),accountA=ref(''),accountB=ref(''),condition=ref(''),explanation=ref(''),publicExplanation=ref(''),messageKind=ref('explanation'),preview=ref<any>(),ruleName=ref(''),ruleStatus=ref('draft'),ruleJson=ref(''),loanReady=ref(false),dragging=ref(false);
 const internal=computed(()=>props.file.permissions.review),root=computed(()=>'/api/files/'+props.file.id+'/bank'),runRoot=computed(()=>root.value+'/runs/'+state.value.run?.id),versions=computed(()=>props.file.documents.filter((d:any)=>d.category!=='fixture').flatMap((d:any)=>d.versions)),tx=computed(()=>state.value.transactions?.filter((t:any)=>(!filter.value||t.current_category===filter.value)&&(!query.value||(t.data.description+' '+t.posting_date+' '+t.id).toLowerCase().includes(query.value.toLowerCase())))||[]),latest=computed(()=>state.value.calculations?.at(-1)),sourceVersion=computed(()=>versions.value.find((v:any)=>v.id===source.value?.document_version_id)),reviewTabs=computed(()=>internal.value?['coverage','transactions','transfers','income','nsf','sustainability','integrity','conditions','history']:['conditions']);
@@ -13,9 +13,25 @@ const findingSummary=computed(()=>{const findings=state.value.findings||[];if(!f
 const steps=computed(()=>flowFor(guide.value,{documents:versions.value.length,loanSummary:loanSummary.value,processingSummary:state.value.run&&state.value.inputs_fresh===false?'Newer documents were uploaded after this run. Old issued reports are unchanged.':(state.value.run?explainStatus(state.value.run.status).label:'Not started'),findingSummary:findingSummary.value,exportSummary:state.value.reports?.length?'Report ready':'Export when processing finishes',reviewReady:(state.value.findings||[]).length>0,unlock:internal.value?[]:[3]}));
 const issues=computed(()=>internal.value?reviewIssues(state.value.findings||[]):[]);
 const doneCount=computed(()=>(state.value.findings||[]).filter((f:any)=>['reviewed','resolved','rejected'].includes(f.status)).length);
-function confirmLoan(){loanReady.value=true}
+const closedStatuses=['reviewed','resolved','rejected'];
+function isClosed(f:any){return closedStatuses.includes(f.status)}
+const openCount=computed(()=>(state.value.findings||[]).filter((f:any)=>!isClosed(f)).length);
+const reviewedPct=computed(()=>{const n=(state.value.findings||[]).length;return n?Math.round(doneCount.value/n*100):0});
+function sevClass(f:any){if(isClosed(f))return 'ok';const v=String(f.data?.severity||f.severity||'').toLowerCase();if(['high','critical','severe'].includes(v))return 'high';if(['low','info','informational','minor'].includes(v))return 'low';return 'medium'}
+function findingTitle(f:any){const raw=String(f.data?.title||f.data?.code||f.data?.category||'Flagged item');return raw.includes(' ')?raw:raw.replaceAll('_',' ').replace(/^./,(c:string)=>c.toUpperCase())}
+function fileSize(bytes:number){if(!bytes&&bytes!==0)return '';if(bytes<1024)return bytes+' B';if(bytes<1048576)return (bytes/1024).toFixed(0)+' KB';return (bytes/1048576).toFixed(1)+' MB'}
+function viewOriginal(id:number,page=1){source.value={document_version_id:id,page};openSection.value=3}
+const stages=['Check files','Read statements','Compare','Ready'];
+const stageIndex=computed(()=>{const st=state.value.run?.status||'';if(!st)return -1;if(['Queued','Validating'].includes(st))return 0;if(st==='Extracting')return 1;if(['Reconciling','Analyzing'].includes(st))return 2;if(['Completed','PartiallyCompleted','NeedsReview'].includes(st))return 4;return -2});
+function stageState(i:number){const k=stageIndex.value;if(k===-2)return i===0?'done':'';if(k<0)return '';if(i<k||k===4)return 'done';if(i===k)return 'run';return ''}
+function stageNote(i:number){const st=stageState(i);if(st==='done')return 'Done';if(st==='run')return i===1?`${readDone.value} of ${versions.value.length}`:'Working';return i===0&&stageIndex.value===-1?'Next':'Waiting'}
+const readDone=computed(()=>Math.min((state.value.statements||[]).length,versions.value.length));
+const readPct=computed(()=>versions.value.length?Math.round(readDone.value/versions.value.length*100):0);
+function retry(){if(state.value.run)act(()=>api(runRoot.value+'/control/retry','POST'),'Pinned run retry requested.')}
+let autoOpened=false;const detailOpen=ref(false);
+watch(()=>state.value,()=>{if(autoOpened||!Object.keys(state.value).length)return;autoOpened=true;openSection.value=guide.value.step});
+function confirmLoan(){loanReady.value=true;openSection.value=2}
 function setSection(id:number,open:boolean){openSection.value=open?id:openSection.value===id?0:openSection.value}
-function onGuideAction(){const cta=guide.value.cta;if(cta==='retry'&&state.value.run)act(()=>api(runRoot.value+'/control/retry','POST'),'Pinned run retry requested.');if(cta==='start')start();openSection.value=cta==='upload'||cta==='details'||cta==='replace'?1:cta==='review'||cta==='export'?3:2;if(cta==='review'||cta==='export'){tab.value=internal.value?'integrity':'conditions';document.getElementById('finding-checklist')?.scrollIntoView({behavior:smoothScroll(),block:'start'})}}
 function onDrop(event:DragEvent){dragging.value=false;const file=event.dataTransfer?.files?.[0];if(!file)return;upload.value=file;addDocument()}
 async function quickFinding(f:any,status:string){f.nextStatus=status;await finding(f)}
 let poll:ReturnType<typeof setInterval>;
@@ -45,80 +61,119 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
 <section class="bank-workspace guided-review" role="tabpanel">
 <p class="alert" v-if="error" role="alert">{{error}}</p>
 <p class="alert success" v-if="notice" role="status">{{notice}}</p>
-<div class="review-title"><h2>Bank statement review</h2><HowItWorks /></div>
-<GuidedSteps :steps="steps" />
-<NextStep :guide="guide" @act="onGuideAction"/>
-<p class="compliance">A person makes the decision. The tool only flags potential issues. This is not lending advice.</p>
+<div class="review-title"><h2 class="sr-only">Bank statement review</h2><HowItWorks /></div>
+<GuidedSteps :steps="steps" :next="guide.title" :detail="guide.body" />
 <Fold v-if="!internal" title="Qualifying income" :hint="state.final_income?.income_usd ? '$'+state.final_income.income_usd : 'No final figure yet'">
   <HelpNote :text="helpText.income"/><DataPanel :data="state.final_income||{notice:'No final income report issued.'}"/>
 </Fold>
-<Fold title="Documents & details" :hint="steps[0]?.summary" :open="openSection===1" @toggle="setSection(1,$event)">
-  <form v-if="file.permissions.upload" class="upload-form" @submit.prevent="addDocument">
-    <label class="dropzone" :class="{'is-over':dragging}" @dragover.prevent="dragging=true" @dragleave.prevent="dragging=false" @drop.prevent="onDrop">
-      <strong>Drop a PDF, PNG, or JPG here</strong>
-      <span>or browse. Up to 20 MB. The file is only stored until you start processing.</span>
-      <input type="file" accept=".pdf,.png,.jpg,.jpeg" required @change="upload=($event.target as HTMLInputElement).files?.[0]"/>
-    </label>
-    <button class="primary" :disabled="busy">Upload bank statements</button>
-    <p class="field-help">If a file says not virus-scanned, no malware check ran. It is stored, and it is not certified clean. A password-protected PDF needs an unlocked copy.</p>
-    <details class="advanced"><summary>Advanced</summary>
-      <label class="check"><input type="checkbox" v-model="fictional"/>This upload is a practice document.</label>
-    </details>
-  </form>
-  <ul v-if="versions.length" class="doc-rows">
-    <li v-for="v in versions" :key="v.id" class="doc-row">
-      <div class="doc-row-name">
-        <strong>{{v.original_name}}</strong>
-        <span class="badge">Version {{v.version}}</span>
+<Fold title="Documents & details" :step="1" :state="steps[0]?.state" :hint="steps[0]?.state==='current'?'':steps[0]?.summary" :open="openSection===1" @toggle="setSection(1,$event)">
+  <div class="ws-grid">
+  <div class="ws-card tint">
+    <h3 class="ws-card-title"><UploadCloud :size="17" aria-hidden="true"/>Bank statements</h3>
+    <form v-if="file.permissions.upload" class="upload-form" @submit.prevent="addDocument">
+      <label class="dropzone" :class="{'is-over':dragging}" @dragover.prevent="dragging=true" @dragleave.prevent="dragging=false" @drop.prevent="onDrop">
+        <span class="drop-icon" aria-hidden="true"><UploadCloud :size="26"/></span>
+        <span class="drop-copy"><strong>Upload bank statements</strong><span>{{upload?upload.name:'Drop PDF, JPG or PNG · up to 20 MB'}}</span></span>
+        <span class="drop-browse" aria-hidden="true">Browse files</span>
+        <input class="drop-input" type="file" accept=".pdf,.png,.jpg,.jpeg" required @change="upload=($event.target as HTMLInputElement).files?.[0]"/>
+      </label>
+      <button v-if="upload" class="primary upload-submit" :disabled="busy">Upload {{upload.name}}</button>
+      <p class="safe-line"><ShieldCheck :size="15" aria-hidden="true"/>Virus-scanned on upload<FieldTip text="If a file says not virus-scanned, no malware check ran. It is stored, and it is not certified clean. A password-protected PDF needs an unlocked copy. Nothing is read until you start processing." label="About virus scanning"/></p>
+      <details class="advanced"><summary>Advanced</summary>
+        <label class="check"><input type="checkbox" v-model="fictional"/>This upload is a practice document.</label>
+      </details>
+    </form>
+    <ul v-if="versions.length" class="doc-rows">
+      <li v-for="v in versions" :key="v.id" class="doc-row">
+        <span class="doc-icon" aria-hidden="true"><FileText :size="17"/></span>
+        <div class="doc-row-name">
+          <strong :title="'SHA-256 '+v.sha256">{{v.original_name}}</strong>
+          <small>{{fileSize(v.bytes)}}<template v-if="v.version>1"> · Version {{v.version}}</template></small>
+        </div>
         <span class="badge" :class="explainIntegrity(v.scan_status).tone">{{explainIntegrity(v.scan_status).label}}</span>
+        <label class="check doc-include" title="Include in processing"><input type="checkbox" :value="v.id" v-model="selectedVersions"/><span>Include</span></label>
+        <button type="button" class="icon-only" :aria-label="'View '+v.original_name" title="View original" @click="viewOriginal(v.id)"><Eye :size="17" aria-hidden="true"/></button>
+      </li>
+    </ul>
+    <p v-else class="muted empty-line">No statements yet.</p>
+  </div>
+  <div class="ws-card loan-form">
+    <h3 class="ws-card-title">What to read</h3>
+    <p v-if="!internal" class="muted">A reviewer picks business or personal and the months to include.</p>
+    <template v-else>
+    <div class="field" role="radiogroup" aria-label="Workflow">
+      <span class="field-label">Workflow<FieldTip text="Business uses business deposits. Personal uses payroll and similar deposits. This does not approve the loan."/></span>
+      <div class="seg">
+        <label :class="{on:workflow==='business'}"><input type="radio" value="business" v-model="workflow" class="sr-only"/>Business</label>
+        <label :class="{on:workflow==='personal'}"><input type="radio" value="personal" v-model="workflow" class="sr-only"/>Personal</label>
       </div>
-      <small>{{v.bytes}} bytes · SHA-256 {{v.sha256}}</small>
-      <label class="check"><input type="checkbox" :value="v.id" v-model="selectedVersions"/> Include in processing</label>
-      <button type="button" @click="source={document_version_id:v.id,page:1}">View authorized original</button>
-    </li>
-  </ul>
-  <p v-else class="muted">No statements yet.</p>
-  <p v-if="!internal" class="muted">A reviewer chooses business or personal, and the months to include. Uploading only stores the file.</p>
-  <div v-else class="loan-form">
-    <fieldset>
-      <legend>What to read</legend>
-      <label>Workflow
-        <FieldTip text="Business uses business deposits. Personal uses payroll and similar deposits. This does not approve the loan."/>
-        <select v-model="workflow" aria-label="Workflow"><option value="business">Business</option><option value="personal">Personal</option></select>
-      </label>
-      <p class="field-help">Business or personal changes which deposits can count.</p>
-      <label>Statement history
-        <FieldTip text="How many months of statements to include in this review."/>
-        <select v-model.number="months" aria-label="Statement history"><option :value="12">12 months</option><option :value="24">24 months</option></select>
-      </label>
-      <label>Last month in that range
-        <FieldTip text="The newest month. The review looks backward from here."/>
-        <input type="month" v-model="endMonth" aria-label="Last month" required/>
-      </label>
-    </fieldset>
-    <button type="button" @click="confirmLoan">Continue to processing</button>
+    </div>
+    <div class="field" role="radiogroup" aria-label="Statement history">
+      <span class="field-label">Statement history<FieldTip text="How many months of statements to include in this review."/></span>
+      <div class="seg">
+        <label :class="{on:months===12}"><input type="radio" :value="12" v-model.number="months" class="sr-only"/>12 months</label>
+        <label :class="{on:months===24}"><input type="radio" :value="24" v-model.number="months" class="sr-only"/>24 months</label>
+      </div>
+    </div>
+    <label class="field">
+      <span class="field-label">Last month<FieldTip text="The newest month. The review looks backward from here."/></span>
+      <input type="month" v-model="endMonth" aria-label="Last month" required/>
+    </label>
     <details class="advanced"><summary>Advanced</summary>
       <label>Versioned rule
         <FieldTip text="An approved profile tells the review which deposits can count. Without one, the income figure is withheld."/>
         <select v-model="ruleId" aria-label="Versioned rule"><option value="">No approved profile — calculation withheld</option><option v-for="r in state.rules" :key="r.id" :value="r.id">{{r.name}} v{{r.version}} · {{r.status}}</option></select>
       </label>
     </details>
+    <div class="form-foot">
+      <span class="sumline">{{selectedVersions.length}} file{{selectedVersions.length===1?'':'s'}} selected</span>
+      <button type="button" class="primary lg" :disabled="!versions.length" @click="confirmLoan">Continue<ArrowRight :size="17" aria-hidden="true"/></button>
+    </div>
+    </template>
+  </div>
   </div>
 </Fold>
-<Fold title="Process" :hint="steps[1]?.summary" :open="openSection===2" @toggle="setSection(2,$event)">
-  <p class="micro">No simulated analysis in this workspace.</p>
-  <p v-if="guide.waiting" class="progress-plain">{{guide.body}}</p>
-  <p v-else-if="state.run" class="muted">{{explainStatus(state.run.status).label}}</p>
-  <p v-else class="muted">Nothing is read until you start processing.</p>
-  <div class="actions">
-    <button type="button" :disabled="busy" @click="load">Refresh</button>
-    <button v-if="running" type="button" class="quiet" @click="act(()=>api(runRoot+'/control/cancel','POST'),'Cancellation requested; active provider request may finish without another submission.')">Cancel</button>
+<Fold title="Process" :step="2" :state="steps[1]?.state" :hint="steps[1]?.state==='current'?'':(steps[1]?.state==='locked'?'Step 1 first':steps[1]?.summary)" :open="openSection===2" @toggle="setSection(2,$event)">
+  <div class="ws-card tint process-card">
+    <ol class="pipe" aria-label="Processing stages">
+      <li v-for="(s,i) in stages" :key="s" :class="stageState(i)">
+        <span class="pipe-dot" aria-hidden="true"><Check v-if="stageState(i)==='done'" :size="18" :stroke-width="3"/><Loader2 v-else-if="stageState(i)==='run'" :size="18" class="spin"/><template v-else>{{i+1}}</template></span>
+        <strong>{{s}}</strong>
+        <small>{{stageNote(i)}}</small>
+      </li>
+    </ol>
+    <div v-if="guide.tone==='red'" class="alert error run-failed" role="alert"><strong>{{guide.title}}</strong> {{guide.body}} <a v-if="guide.support" href="/support/new">Contact support</a></div>
+    <div v-if="running" class="run-progress">
+      <h3 class="ws-card-title">{{explainStatus(state.run.status).label}}</h3>
+      <div class="run-big"><span class="big">{{readDone}} of {{versions.length}}</span><span class="muted">documents read</span></div>
+      <div class="bar" role="progressbar" aria-label="Analysis in progress" :aria-valuenow="readPct" aria-valuemin="0" aria-valuemax="100"><i :style="{width:Math.max(readPct,4)+'%'}"></i></div>
+    </div>
+    <div v-else-if="internal" class="stats">
+      <div class="stat-box"><small>Files</small><b>{{selectedVersions.length}}</b></div>
+      <div class="stat-box"><small>Workflow</small><b>{{workflow==='business'?'Business':'Personal'}}</b></div>
+      <div class="stat-box"><small>History</small><b>{{months}} months</b></div>
+    </div>
+    <p v-else-if="state.run" class="run-status">{{explainStatus(state.run.status).label}}</p>
+    <form v-if="internal && versions.length" class="form-stack start-processing form-foot" @submit.prevent="start">
+      <span class="sumline">{{running?'You can leave this page.':(state.run?explainStatus(state.run.status).label:'Nothing is read until you start.')}}</span>
+      <div class="actions">
+        <button type="button" :disabled="busy" @click="load"><RefreshCw :size="16" aria-hidden="true"/>Refresh</button>
+        <button v-if="running" type="button" class="quiet" @click="act(()=>api(runRoot+'/control/cancel','POST'),'Cancellation requested; active provider request may finish without another submission.')">Cancel</button>
+        <button v-if="guide.cta==='retry'&&state.run" type="button" class="primary lg" :disabled="busy" @click="retry">Try again</button>
+        <button v-if="!running" :class="guide.cta==='retry'?'':'primary lg'" :disabled="busy||!selectedVersions.length||(!loanReady&&!state.run)" :title="!loanReady&&!state.run?'Finish step 1 first':''"><Play :size="16" aria-hidden="true"/>{{state.run?'Run again':'Start processing'}}</button>
+      </div>
+    </form>
+    <div v-else class="form-foot">
+      <span class="sumline">{{running?'You can leave this page.':'A reviewer starts processing.'}}</span>
+      <div class="actions">
+        <button type="button" :disabled="busy" @click="load"><RefreshCw :size="16" aria-hidden="true"/>Refresh</button>
+        <button v-if="running&&internal" type="button" class="quiet" @click="act(()=>api(runRoot+'/control/cancel','POST'),'Cancellation requested; active provider request may finish without another submission.')">Cancel</button>
+      </div>
+    </div>
   </div>
-  <form v-if="internal && versions.length" class="form-stack start-processing" @submit.prevent="start">
-    <h3>Start real analysis</h3>
-    <p>{{selectedVersions.length}} document{{selectedVersions.length===1?'':'s'}} will be read. Uploading only stores the file until you start.</p>
-  </form>
-  <details v-if="internal" class="advanced"><summary>Advanced</summary>
+  <details class="advanced"><summary>Advanced</summary>
+    <p class="micro">No simulated analysis in this workspace.</p>
+    <template v-if="internal">
     <label>Run history<select v-model="runId" aria-label="Run history" @change="load"><option value="">Latest run</option><option v-for="r in state.runs" :key="r.id" :value="r.id">{{explainStatus(r.status).label}}</option></select></label>
     <DataPanel :data="state.scans||[]"/>
     <DataPanel :data="state.provider_usage||[]"/>
@@ -132,29 +187,59 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
         <button :disabled="busy">Save new version</button>
       </form>
     </details>
+    </template>
   </details>
 </Fold>
-<Fold title="Review & export" :hint="steps[2]?.summary" :open="openSection===3" @toggle="setSection(3,$event)">
-  <p v-if="!internal" class="muted">A reviewer checks internal findings. You can answer questions and read the income figure above.</p>
-  <section v-if="internal" id="finding-checklist" aria-label="Findings checklist">
-    <div class="section-heading"><h3>Findings</h3><span class="badge tally">{{doneCount}} of {{(state.findings||[]).length}} reviewed</span></div>
-    <p v-if="!(state.findings||[]).length" class="muted">Nothing was flagged. Use the detail sections if you need them, then export the report.</p>
-    <article v-for="f in state.findings" :key="'check-'+f.id" class="check-item">
-      <header><strong>{{f.data.code||f.data.category}}</strong><span class="badge" :class="['reviewed','resolved','rejected'].includes(f.status)?'teal':'amber'">{{['reviewed','resolved','rejected'].includes(f.status)?f.status:'Needs a decision'}}</span></header>
-      <p>{{f.data.observation}}</p>
-      <p v-if="f.data.explanation">{{f.data.explanation}}</p>
-      <p class="micro">{{f.data.page?'Page '+f.data.page:'Source page not recorded'}}</p>
-      <div class="actions">
-        <button v-if="f.data.document_version_id" type="button" @click="source={document_version_id:f.data.document_version_id,page:f.data.page||1}">Page {{f.data.page||1}}</button>
-        <button type="button" class="primary" :disabled="busy" @click="quickFinding(f,'reviewed')">Accept</button>
-        <button type="button" :disabled="busy" @click="quickFinding(f,'rejected')">Dismiss</button>
-        <button type="button" @click="f.addingNote=!f.addingNote">Add note</button>
+<Fold title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state==='locked'?'Step 2 first':(openCount?openCount+' to review':(state.reports?.length?'Report ready':''))" :open="openSection===3" @toggle="setSection(3,$event)">
+  <p v-if="!internal" class="muted">A reviewer checks the findings. Questions are below.</p>
+  <div class="ws-grid review-grid">
+  <section v-if="internal" id="finding-checklist" class="ws-card" aria-label="Findings checklist">
+    <div class="ws-card-title split"><span>Flagged items <span v-if="openCount" class="badge amber">{{openCount}} to review</span></span><span class="badge tally">{{doneCount}} of {{(state.findings||[]).length}} reviewed</span></div>
+    <div v-if="(state.findings||[]).length" class="bar thin" aria-hidden="true"><i class="green" :style="{width:reviewedPct+'%'}"></i></div>
+    <p v-if="!(state.findings||[]).length" class="muted">Nothing was flagged.</p>
+    <article v-for="f in state.findings" :key="'check-'+f.id" class="check-item flag-row" :class="{done:isClosed(f)}">
+      <span class="sev" :class="sevClass(f)" aria-hidden="true"></span>
+      <div class="flag-copy">
+        <strong>{{findingTitle(f)}}</strong>
+        <small>{{f.data.observation}}<template v-if="f.data.page"> · Page {{f.data.page}}</template></small>
+        <small v-if="f.data.explanation" class="flag-extra">{{f.data.explanation}}</small>
       </div>
-      <label v-if="f.addingNote">Note for this item<textarea v-model="f.noteDraft" maxlength="2000"/></label>
-      <button v-if="f.addingNote" type="button" :disabled="busy" @click="notes=f.noteDraft||notes;quickFinding(f,f.nextStatus||'reviewed')">Save note</button>
+      <div class="actions">
+        <span v-if="isClosed(f)" class="badge teal">{{f.status.replace(/^./,(c:string)=>c.toUpperCase())}}</span>
+        <button v-if="f.data.document_version_id" type="button" @click="viewOriginal(f.data.document_version_id,f.data.page||1)">Page {{f.data.page||1}}</button>
+        <button type="button" :class="isClosed(f)?'':'primary'" :disabled="busy" @click="quickFinding(f,'reviewed')">Accept</button>
+        <button type="button" :disabled="busy" @click="quickFinding(f,'rejected')">Dismiss</button>
+        <button type="button" class="icon-only" :aria-label="'Add note to '+findingTitle(f)" title="Add note" @click="f.addingNote=!f.addingNote"><MessageSquare :size="16" aria-hidden="true"/></button>
+      </div>
+      <div v-if="f.addingNote" class="flag-note">
+        <label>Note for this item<textarea v-model="f.noteDraft" maxlength="2000"/></label>
+        <button type="button" :disabled="busy" @click="notes=f.noteDraft||notes;quickFinding(f,f.nextStatus||'reviewed')">Save note</button>
+      </div>
     </article>
   </section>
-<fieldset v-if="internal" class="form-stack"><legend>Reviewer governance (applies to transaction/account/relationship/transfer/finding actions)</legend><label>Standard reason code<select v-model="reason"><option v-for="c in state.reason_codes">{{c}}</option></select></label><label>Review notes (required for financial input confirmation, source corrections, Other, resolution or rejection)<textarea v-model="notes" maxlength="4000"/></label></fieldset>
+  <aside class="ws-card tint export-card" aria-label="Export report">
+    <h3 class="ws-card-title">Export report<FieldTip text="The report has qualifying income for the months a reviewer confirmed, NSF and overdraft notes kept separate from fees, and open questions. Open findings do not block the download. This is not a loan approval." label="What the report contains"/></h3>
+    <template v-if="state.reports?.length">
+      <div v-for="(r,ri) in [...state.reports].reverse()" :key="r.id" class="report-block" :class="{older:ri>0}">
+        <small class="report-meta">Report {{r.data?.report_version||r.version}} · {{r.data?.audience||'broker'}} · {{r.data?.status||'final'}}</small>
+        <div class="exp">
+          <a v-for="format in ['pdf','xlsx','csv']" :key="format" class="button" :class="{primary:format==='pdf'&&ri===0}" :href="root+'/runs/'+r.run_id+'/reports/'+r.id+'/'+format"><Download :size="16" aria-hidden="true"/>Download {{({pdf:'PDF',xlsx:'Excel',csv:'CSV'} as any)[format]}}<span>{{({pdf:'Summary',xlsx:'Full data',csv:'Raw rows'} as any)[format]}}</span></a>
+        </div>
+      </div>
+    </template>
+    <p v-else class="muted">No report yet.</p>
+    <template v-if="internal">
+      <label class="field"><span class="field-label">Broker-safe note<FieldTip text="Deliberately broker-safe final explanation. Preliminary reports may contain findings. Final income requires configured, approved completeness gates; it is not mortgage approval."/></span><textarea v-model="publicExplanation" rows="3"/></label>
+      <div class="exp">
+        <button :disabled="busy||!latest" @click="issue(false)">Issue preliminary internal report</button>
+        <button :disabled="busy||!latest" @click="issue(true)">Finalize income + separate broker report</button>
+      </div>
+    </template>
+    <p class="legal"><ShieldCheck :size="15" aria-hidden="true"/>A person makes the decision.</p>
+  </aside>
+  </div>
+<details class="detail-review" :open="!internal||detailOpen||!!source" @toggle="detailOpen=($event.target as HTMLDetailsElement).open"><summary>{{internal?'Detail review':'Questions'}}<span v-if="internal" class="sumline">Deposits, income, transfers, NSF, history</span></summary>
+<fieldset v-if="internal" class="form-stack governance"><legend>Decision reason<FieldTip text="Applies to transaction, account, relationship, transfer and finding actions."/></legend><label>Reason code<select v-model="reason"><option v-for="c in state.reason_codes">{{c}}</option></select></label><label>Review notes<FieldTip text="Required for financial input confirmation, source corrections, Other, resolution or rejection."/><textarea v-model="notes" maxlength="4000"/></label></fieldset>
 
   <nav v-if="internal" class="tabs" role="tablist" aria-label="Review details"><button v-for="t in reviewTabs" :key="t" type="button" role="tab" :id="'bank-tab-'+t" :aria-controls="'bank-panel-'+t" :aria-selected="tab===t" :class="{active:tab===t}" @click="tab=t">{{bankTabLabel[t]||t}}</button></nav>
   <div :class="['review-layout',{'with-source':source}]"><section class="content-card" role="tabpanel" :id="'bank-panel-'+tab" :aria-labelledby="'bank-tab-'+tab">
@@ -170,15 +255,8 @@ async function saveRule(){await act(()=>api(root.value+'/rules','POST',{name:rul
   </section>
 <aside v-if="source" class="source-pane"><div class="section-heading"><h3>Preserved original source</h3><button type="button" @click="source=null">Close</button></div><p>{{source.excerpt}}</p><p>Page-only reference unless the native location is verified.</p><DocumentViewer v-if="sourceVersion" :version="sourceVersion" :page="source.page" :region="source.region"/><p v-else>Source version is not available to your role.</p></aside>
   </div>
+</details>
   <IssueReview v-if="internal && (issues.length || versions.length)" :issues="issues" :versions="versions" :statements="state.statements || []" :transactions="state.transactions || []"/>
-  <h3>What the report contains</h3>
-  <ul class="report-contents">
-    <li>Qualifying income for the months a reviewer confirmed</li>
-    <li>NSF and overdraft notes, kept separate from fees</li>
-    <li>Questions still open on the file</li>
-  </ul>
-  <p>Open findings do not block the download. This is not a loan approval.</p>
-<h2>Versioned real exports</h2><template v-if="internal"><p>Preliminary reports may contain findings. Final income requires configured, approved completeness gates; it is not mortgage approval.</p><label>Deliberately broker-safe final explanation<textarea v-model="publicExplanation"/></label><div class="actions"><button :disabled="busy||!latest" @click="issue(false)">Issue preliminary internal report</button><button :disabled="busy||!latest" @click="issue(true)">Finalize income + separate broker report</button></div></template><article v-for="r in state.reports" class="document-card"><strong>Report {{r.data?.report_version||r.version}} · {{r.data?.audience||'broker'}} · {{r.data?.status||'final'}}</strong><div class="actions"><a v-for="format in ['xlsx','csv','pdf']" class="button" :href="root+'/runs/'+r.run_id+'/reports/'+r.id+'/'+format">Download {{format.toUpperCase()}}</a></div></article>
 </Fold>
 </section>
 </template>
