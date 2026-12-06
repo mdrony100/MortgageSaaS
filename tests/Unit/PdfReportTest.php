@@ -59,6 +59,9 @@ class PdfReportTest extends TestCase
         }
         $this->assertStringContainsString('ACCEPTED', $html);
         $this->assertStringContainsString('DISMISSED', $html);
+        $this->assertSame(2, substr_count($html, 'Non-QM Doc AI'));
+        $this->assertStringContainsString('BANK STATEMENT INCOME REVIEW', $html);
+        $this->assertStringNotContainsString('>Non-QM Doc</', $html);
     }
 
     public function test_reviewer_decisions_use_plain_words(): void
@@ -83,6 +86,7 @@ class PdfReportTest extends TestCase
         $r = $this->report('broker');
         $html = view('bank.broker', ['report' => $r])->render();
         $this->assertStringContainsString('$1,662.50', $html);
+        $this->assertStringContainsString('Non-QM Doc AI', $html);
         foreach (['Flags and reviewer decisions', 'Reviewer activity log', 'NSF', 'Specialist', 'SHA-256'] as $internal) {
             $this->assertStringNotContainsString($internal, $html);
         }

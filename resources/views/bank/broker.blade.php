@@ -14,7 +14,7 @@
         <td style="width:60%;">
             <table><tr>
                 @if($v['logo'])<td style="width:44pt;padding:0 8pt 0 0;vertical-align:middle;"><div class="logo-tile"><img src="{{ $v['logo'] }}" style="width:28pt;height:28pt;"></div></td>@endif
-                <td style="padding:0;vertical-align:middle;"><div class="brand">Non-QM Doc</div><div class="tag">INCOME SUMMARY</div></td>
+                <td style="padding:0;vertical-align:middle;"><div class="brand">Non-QM Doc AI</div><div class="tag">INCOME SUMMARY</div></td>
             </tr></table>
         </td>
         <td class="right"><span class="pill pill-lg {{ $v['statusClass'] }}">{{ $v['statusLabel'] }}</span></td>
