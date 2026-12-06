@@ -186,6 +186,12 @@ class Export
         $pdf->loadHtml(view($r['audience'] === 'broker' ? 'bank.broker' : 'bank.internal', ['report' => $r])->render());
         $pdf->setPaper('letter');
         $pdf->render();
+        // "Page X of Y" is stamped by the PDF engine after layout (CSS counters cannot give the total page count).
+        $canvas = $pdf->getCanvas();
+        $font = $pdf->getFontMetrics()->getFont('Helvetica', 'bold');
+        $text = 'Page {PAGE_NUM} of {PAGE_COUNT}';
+        $width = $pdf->getFontMetrics()->getTextWidth('Page 00 of 00', $font, 8);
+        $canvas->page_text($canvas->get_width() - 43.2 - $width, 739, $text, $font, 8, [0.063, 0.157, 0.251]);
 
         return $pdf->output();
     }
