@@ -1057,3 +1057,33 @@ button.quiet{background:#fff}
   .file-assistant.expanded .fa-bubble{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.fa-panel,.fa-spin{animation:none}.file-assistant .fa-fab:hover{transform:none}}
+/* Non-QM appraisal executive review */
+.apr-exec{margin:0 0 18px}
+.apr-exec-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:10px;height:auto;min-height:0;padding:0;background:transparent;border:0;overflow:visible}
+.apr-exec-head>div{min-width:0;flex:1}
+.apr-exec-head .muted,.apr-narrative{display:block;position:static;margin:6px 0 0;line-height:1.5}
+.apr-kicker{margin:0 0 4px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#0b86a3}
+.apr-exec h3{margin:0 0 4px;font-size:22px;letter-spacing:-.02em}
+.apr-assess{font-size:13px;padding:6px 12px}
+.apr-narrative{margin:0 0 14px;line-height:1.5}
+.apr-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 10px}
+.apr-kpi{border:1px solid var(--fp-line,#e3e9f1);border-radius:14px;padding:12px 14px;background:#fff}
+.apr-kpi small{display:block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#556579}
+.apr-kpi b{display:block;font-size:22px;letter-spacing:-.03em;margin-top:4px}
+.apr-kpi span{display:block;font-size:12px;color:#556579;margin-top:4px}
+.apr-kpi.hero{background:#0e7c71;border-color:#0e7c71;color:#fff}
+.apr-kpi.hero small,.apr-kpi.hero span{color:#c9f3ee}
+.apr-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.apr-dl{display:grid;gap:8px;margin:0}
+.apr-dl div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #eef2f6;padding-bottom:6px}
+.apr-dl dt{color:#556579;font-size:13px}
+.apr-dl dd{margin:0;font-weight:650;text-align:right}
+.apr-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.apr-table{width:max-content;min-width:100%;border-collapse:collapse;font-size:13px}
+.apr-table th{background:#102840;color:#fff;text-align:left;padding:8px 10px;font-size:11px;letter-spacing:.04em;white-space:nowrap}
+.apr-table td{padding:8px 10px;border-bottom:1px solid #e8edf3;white-space:nowrap;vertical-align:top}
+.apr-table td:nth-child(2){white-space:normal;min-width:140px}
+.apr-checks{list-style:none;margin:0;padding:0}
+.apr-checks li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #eef2f6}
+@media(max-width:900px){.apr-kpis,.apr-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.apr-kpis,.apr-grid,.apr-exec-head{grid-template-columns:1fr;display:grid}}

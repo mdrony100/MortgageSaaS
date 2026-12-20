@@ -4,6 +4,7 @@
 
 | PDF section | Frozen source |
 |---|---|
+| Executive assessment, KPI cards, As-Is comparison | `executive_review` frozen on the snapshot, rebuilt from facts when an older snapshot omitted it |
 | Property/loan summary | File/borrower metadata, user loan context, separately reported appraised value and explicitly selected LTV basis |
 | Review results | Both backend DSCRs, LTV, processing/coverage status, calculation provisional/missing status |
 | Forms/coverage | Exact pinned version/hash/classification, processed forms/versions/page/image manifests and classification decisions |
@@ -18,7 +19,7 @@
 PDF is a review report even with open findings and provisional calculations. It is never blocked merely because findings are open. It is not an appraisal accuracy certificate, loan eligibility decision, lender condition clearance or underwriting sign-off. Signature presence is not authenticity; appraisal specialist coverage unavailable is explicit.
 
 ## XLSX workbook
-Nine sheets: **Summary; Appraisal facts; Unit rents and leases; Payment inputs; DSCR and LTV; Findings; Source references; Reviewer notes; Revision summary**. Values are frozen from the same report snapshot. Wide text is wrapped; long values are split into explicitly numbered continuation rows without dropping content. Landscape fit-to-width/repeated headers support printing. Imported/user/extracted text uses explicit string cells, including `=`, `+`, `-` or `@` prefixes, never formulas.
+Ten sheets: **Executive review; Summary; Appraisal facts; Unit rents and leases; Payment inputs; DSCR and LTV; Findings; Source references; Reviewer notes; Revision summary**. Values are frozen from the same report snapshot. Wide text is wrapped; long values are split into explicitly numbered continuation rows without dropping content. Landscape fit-to-width/repeated headers support printing. Imported/user/extracted text uses explicit string cells, including `=`, `+`, `-` or `@` prefixes, never formulas.
 
 Only backend-owned numeric ratio/LTV formulas are emitted. PhpSpreadsheet calculates them and compares2place results against backend values; mismatches fail issuance. Formula caches are precalculated, numeric display uses0.00, no false/stale cached0. Report/calculation inputs show minor-unit labels where appropriate and source dollars separately. No client-provided workbook was available; this is the implemented appraisal workbook, not a fabricated supplied template. Existing Bank fallback/template rules and selected12/24period regression remain unchanged.
 

@@ -24,6 +24,7 @@ class Reports
     {
         $calc = Store::latest($r, 'calculation');
         $data = ['title' => 'Non-QM Doc AI appraisal and rental review', 'scope' => $r->context, 'input_versions' => $r->inputs, 'documents' => array_merge(Store::rows($r, 'document'), Store::rows($r, 'classification_review'), Store::rows($r, 'document_batch')), 'checklist' => $r->checklist, 'facts' => Store::facts($r), 'leases' => array_merge(Store::rows($r, 'unit_match'), Store::rows($r, 'lease_candidate'), Store::rows($r, 'rent_comparison'), Store::rows($r, 'rental_scope')), 'calculation' => $calc['data'] ?? null, 'findings' => Store::findings($r), 'sources' => array_merge(Store::rows($r, 'page'), Store::rows($r, 'image')), 'notes' => Store::rows($r, 'note'), 'decisions' => array_merge(Store::rows($r, 'confirmation'), Store::rows($r, 'finding_review')), 'revisions' => Store::rows($r, 'revision'), 'run_id' => $r->id, 'actor' => $actor, 'issued_at' => now()->timezone('Asia/Dhaka')->format('Y-m-d H:i:s').' Asia/Dhaka (UTC+06:00)', 'report_version' => count(Store::rows($r, 'report')) + 1, 'processing_status' => $r->status, 'processing_error' => $r->error, 'status' => 'review_report_with_open_issues', 'notice' => 'Not loan approval, eligibility, appraisal certification, condition clearance or underwriting sign-off. Open issues and provisional values remain visible. Signature presence is not authenticity. Specialist appraisal forensic coverage unavailable.'];
+        $data['executive_review'] = ExecutiveReview::fromRun($r);
         foreach ($data['sources'] as &$source) {
             unset($source['data']['disk'],$source['data']['storage_key']);
         }unset($source);
@@ -104,25 +105,25 @@ class Reports
             $options = new Options;
             $options->setIsRemoteEnabled(false);
             $options->setIsPhpEnabled(false);
+            $options->setChroot(base_path());
             $pdf = new Dompdf($options);
-            $html = '<html><head><style>@page{margin:34px}body{font:10px DejaVu Sans;color:#15302d}h1{font-size:20px}h2{font-size:14px;page-break-after:avoid}table{width:100%;border-collapse:collapse;table-layout:fixed}td{border-bottom:1px solid #ddd;padding:5px;overflow-wrap:anywhere;word-wrap:break-word;vertical-align:top}tr{page-break-inside:avoid}td:first-child{width:40%}</style></head><body><h1>Non-QM Doc AI appraisal / rental review</h1><p>'.htmlspecialchars($r['notice']).'</p>';
-            $c = $r['calculation'] ?? [];
-            $ordered = ['Property and loan summary' => $r['property_loan_summary'] ?? $r['scope'], 'Review results' => ['Market Rent DSCR' => $c['market_dscr']['display'] ?? 'UNKNOWN', 'Qualifying DSCR' => $c['qualifying_dscr']['display'] ?? 'UNKNOWN', 'LTV percent' => $c['ltv']['display_percent'] ?? 'UNKNOWN', 'Appraised value' => $c['appraised_value'] ?? 'UNKNOWN', 'Processing coverage status' => $r['processing_status'] ?? 'unknown', 'Processing limitation' => $r['processing_error'] ?? null, 'Status' => $c['status'] ?? 'No confirmed calculation', 'Assumptions and missing inputs' => $c['missing'] ?? []], 'Forms and coverage' => ['pinned_input_versions' => $r['input_versions'] ?? [], 'processed_documents' => $r['documents']], 'Rental and payment inputs' => $c['input'] ?? [], 'Calculation precision and policy' => array_diff_key($c, array_flip(['input', 'units'])), 'Items Requiring Attention' => $r['findings'], 'Guideline citations' => $r['checklist'], 'Appraisal facts' => $r['facts'], 'Source references' => $r['sources'], 'Reviewer notes and decisions' => ['notes' => $r['notes'], 'decisions' => $r['decisions']], 'Revision comparison' => $r['revisions'], 'Report versions' => array_intersect_key($r, array_flip(['report_version', 'run_id', 'hash', 'issued_at', 'actor', 'status']))];
-            foreach ($ordered as $k => $v) {
-                $html .= '<h2>'.htmlspecialchars(ucwords(str_replace('_', ' ', $k))).'</h2><table>';
-                foreach ($this->flatten(is_array($v) ? $v : ['value' => $v]) as $row) {
-                    $html .= '<tr><td>'.htmlspecialchars($row[0]).'</td><td>'.htmlspecialchars($row[1]).'</td></tr>';
-                }$html .= '</table>';
-            }$pdf->loadHtml($html.'</body></html>');
+            $html = view('appraisal.review', ['report' => $r])->render();
+            $pdf->loadHtml($html);
             $pdf->setPaper('letter');
             $pdf->render();
+            $canvas = $pdf->getCanvas();
+            $font = $pdf->getFontMetrics()->getFont('DejaVu Sans', 'bold');
+            $text = 'Page {PAGE_NUM} of {PAGE_COUNT}';
+            $width = $pdf->getFontMetrics()->getTextWidth('Page 00 of 00', $font, 8);
+            $canvas->page_text($canvas->get_width() - 43.2 - $width, 739, $text, $font, 8, [0.063, 0.157, 0.251]);
 
             return [$pdf->output(), 'application/pdf'];
         }
         $book = new Spreadsheet;
         $book->removeSheetByIndex(0);
         $c = $r['calculation'] ?? [];
-        $tabs = ['Summary' => array_diff_key($r, array_flip(['facts', 'leases', 'calculation', 'findings', 'sources', 'notes', 'decisions', 'revisions'])), 'Appraisal facts' => $r['facts'], 'Unit rents and leases' => ['units' => $c['input']['units'] ?? [], 'matches' => $r['leases']], 'Payment inputs' => $c['input']['payment'] ?? [], 'DSCR and LTV' => $c, 'Findings' => $r['findings'], 'Source references' => $r['sources'], 'Reviewer notes' => ['notes' => $r['notes'], 'decisions' => $r['decisions']], 'Revision summary' => $r['revisions']];
+        $review = ExecutiveReview::fromSnapshot($r);
+        $tabs = ['Executive review' => $review, 'Summary' => array_diff_key($r, array_flip(['facts', 'leases', 'calculation', 'findings', 'sources', 'notes', 'decisions', 'revisions', 'executive_review'])), 'Appraisal facts' => $r['facts'], 'Unit rents and leases' => ['units' => $c['input']['units'] ?? [], 'matches' => $r['leases']], 'Payment inputs' => $c['input']['payment'] ?? [], 'DSCR and LTV' => $c, 'Findings' => $r['findings'], 'Source references' => $r['sources'], 'Reviewer notes' => ['notes' => $r['notes'], 'decisions' => $r['decisions']], 'Revision summary' => $r['revisions']];
         foreach ($tabs as $name => $data) {
             $s = $book->createSheet();
             $s->setTitle($name);
