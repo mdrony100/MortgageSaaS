@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Appraisal\Calculator;
+use App\Appraisal\ExecutiveReview;
 use App\Appraisal\Guidelines;
 use App\Appraisal\Pipeline;
 use App\Appraisal\Reports;
@@ -45,7 +46,7 @@ class AppraisalController extends Controller
             foreach ($rows as &$row) {
                 unset($row['data']['storage_key'],$row['data']['disk']);
             }unset($row);
-            $data += ['records' => $rows, 'facts' => Store::facts($r), 'findings' => Store::findings($r), 'calculation' => Store::latest($r, 'calculation'), 'inputs' => Store::latest($r, 'inputs')];
+            $data += ['records' => $rows, 'facts' => Store::facts($r), 'findings' => Store::findings($r), 'calculation' => Store::latest($r, 'calculation'), 'inputs' => Store::latest($r, 'inputs'), 'executive_review' => ExecutiveReview::fromRun($r)];
         }
 
         return response()->json($data)->header('Cache-Control', 'private,no-store');

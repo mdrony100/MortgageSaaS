@@ -11,6 +11,7 @@ import Fold from './Fold.vue'
 import AdvancedModal from './AdvancedModal.vue'
 import HowItWorks from './HowItWorks.vue'
 import FieldTip from './FieldTip.vue'
+import AppraisalReviewSummary from './AppraisalReviewSummary.vue'
 import { appraisalTabLabel, documentTypeLabel, documentTypeOptions, explainIntegrity, explainStatus, failureGuide, flowFor, guessDocumentType, guideFor, helpText, occupancyOptions, optionLabel, readingProgress, reviewIssues, smoothScroll, transactionOptions } from '../customerLanguage'
 
 const props = defineProps<{ file: any; module?: string; step?: number }>()
@@ -352,6 +353,7 @@ onUnmounted(() => clearInterval(timer))
   </Fold>
   <Fold panel title="Review & export" :step="3" :state="steps[2]?.state" :hint="steps[2]?.state === 'locked' ? 'Step 2 first' : steps[2]?.summary" :open="selectedStep === 3">
       <p v-if="!file.permissions.review" class="muted">A reviewer checks the findings. Questions for you stay with the file notes.</p>
+      <AppraisalReviewSummary v-if="file.permissions.review && state.run" :review="state.executive_review" :facts="state.facts" :findings="state.findings" />
       <section v-if="file.permissions.review" id="finding-checklist" data-tour="flags" aria-label="Findings checklist">
         <div class="section-heading">
           <h3>Findings</h3>

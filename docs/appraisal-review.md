@@ -15,6 +15,9 @@ Embedded images retain pixel SHA/dHash evidence and private artifact links. Dupl
 ## Review sections
 Identity/completeness; property characteristics; site/marketability; condition/repairs; market/comparables; value support; purchase contract/amendments/concessions; refinance ownership/transfer/seasoning; integrity. Findings link evidence or explain missing evidence. No universal comparable distance/age/adjustment limits, independent value estimate or accuracy certification is invented. Use “Verify Against Program Guidelines” unless an applicable approved baseline and confirmed evidence support a specific human-recorded baseline observation.
 
+## Non-QM executive appraisal review
+The in-app review and exported PDF present a Non-QM Doc AI executive summary: Assessment (Pass / Caution / Fail / Review Required), appraised value, supported As-Is derived only from comparable indications reported in the uploaded appraisal, variance, low/average/high range, condition, comparable grid, adjustment observations, rental/DSCR context, and risk flags. Supported As-Is is the median of adjusted comparable indications (or sale prices when adjustments were not reported). It is not an MLS valuation or independent appraisal. Rent, inventory, marketing time and remodel rates appear only when the source document reports them; otherwise the UI and PDF show `Not reported` or `N/A`. Older review records without the new fields still render through the same normalizer.
+
 ## Lease/unit/rent workflow
 Extract address, unit, parties, monthly rent, dates, visible signature, continuation, concessions, utilities and amendments. A candidate requires a unique matching reported property address and explicit unique unit. Conflicts/unknown matching require human evidence; original leases/amendments never overwrite each other.
 
